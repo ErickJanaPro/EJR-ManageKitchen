@@ -69,26 +69,50 @@
             </div>
 
             <div class="profile-grid">
-                <!-- Emplacement F9a : Profil alimentaire -->
+                <!-- F9a : Profil alimentaire & allergies -->
                 <article class="profile-card" id="dietary-profile-slot">
                     <div>
                         <div class="profile-card-head">
                             <h2>Profil alimentaire &amp; allergies</h2>
-                            <span class="soon-pill">F9a</span>
+                            <span id="diet-configured-pill" class="count-pill">Non configuré</span>
                         </div>
-                        <p style="color:var(--muted); font-size:0.9rem; margin:0.65rem 0 1rem;">
-                            Enregistrez bientôt votre régime et vos allergènes pour filtrer automatiquement la carte et personnaliser vos recommandations.
-                        </p>
-                        <div class="chip-list" aria-hidden="true">
-                            <span class="diet-chip">Végétarien</span>
-                            <span class="diet-chip">Sans gluten</span>
-                            <span class="diet-chip">Sans lactose</span>
-                            <span class="diet-chip">Allergie fruits à coque</span>
-                        </div>
+
+                        <form id="dietary-profile-form" class="diet-form">
+                            <div class="form-group" style="margin:0;">
+                                <label for="diet-type-select">Régime alimentaire</label>
+                                <select id="diet-type-select" class="form-input">
+                                    <option value="AUCUN">Aucun régime particulier</option>
+                                    <option value="VEGETARIEN">Végétarien</option>
+                                    <option value="VEGAN">Vegan</option>
+                                    <option value="PESCETARIEN">Pescétarien</option>
+                                    <option value="SANS_PORC">Sans porc</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin:0;">
+                                <label>Allergènes &amp; intolérances</label>
+                                <div id="allergen-chips" class="diet-chip-grid" role="group" aria-label="Sélection des allergènes"></div>
+                            </div>
+
+                            <div class="form-group" style="margin:0;">
+                                <label for="diet-disliked">Ingrédients à éviter ou préférences</label>
+                                <input id="diet-disliked"
+                                       type="text"
+                                       class="form-input"
+                                       maxlength="255"
+                                       placeholder="Ex. Pas de coriandre, aime les plats épicés">
+                            </div>
+
+                            <div class="diet-form-footer">
+                                <span id="diet-status-note" class="diet-status-note">
+                                    Utilisé pour filtrer la carte et personnaliser l'assistant.
+                                </span>
+                                <button type="submit" id="diet-save-btn" class="btn btn-primary btn-sm">
+                                    Enregistrer mon profil
+                                </button>
+                            </div>
+                        </form>
                     </div>
-                    <p style="margin:0; font-size:0.82rem; color:var(--muted);">
-                        Sera relié à <code>GET / PUT /api/customer/profile</code>.
-                    </p>
                 </article>
 
                 <!-- Emplacement Ticket Réservations : Mes réservations de table -->

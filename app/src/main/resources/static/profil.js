@@ -4,6 +4,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const $ = id => document.getElementById(id);
     let registerMode = false;
     let reservations = [];
+    let selectedAllergens = new Set();
+
+    const ALLERGENS = [
+        { code: 'GLUTEN', label: 'Gluten' },
+        { code: 'LACTOSE', label: 'Lactose' },
+        { code: 'FRUITS_A_COQUE', label: 'Fruits à coque' },
+        { code: 'ARACHIDES', label: 'Arachides' },
+        { code: 'OEUFS', label: 'Œufs' },
+        { code: 'SOJA', label: 'Soja' },
+        { code: 'CRUSTACES', label: 'Crustacés' },
+        { code: 'POISSON', label: 'Poisson' }
+    ];
 
     const ALLOWED_REDIRECT = /^(index|commander|suivi|reserver|profil)\.html(\?[a-zA-Z0-9_=&%-]*)?$/;
 
@@ -49,6 +61,59 @@ document.addEventListener('DOMContentLoaded', async () => {
         const el = $('auth-error');
         el.textContent = '';
         el.classList.add('hidden');
+    }
+
+    // ---------- F9a : Profil alimentaire ----------
+    function renderAllergenChips() {
+        const container = $('allergen-chips');
+        if (!container) return;
+        container.innerHTML = ALLERGENS.map(a => {
+            const active = selectedAllergens.has(a.code);
+            return `
+                <button type="button"
+                        class="allergen-chip ${active ? 'active' : ''}"
+                        data-allergen="${EJR.esc(a.code)}"
+                        aria-pressed="${String(active)}">
+                    ${EJR.esc(a.label)}
+                </button>
+            `;
+        }).join('');
+    }
+
+    function applyDietaryProfile(profile) {
+        $('diet-type-select').value = profile.dietType || 'AUCUN';
+        selectedAllergens = new Set(profile.allergens || []);
+        $('diet-disliked').value = profile.dislikedIngredients || '';
+        renderAllergenChips();
+
+        const pill = $('diet-configured-pill');
+        if (pill) {
+            pill.textContent = profile.configured ? 'Configuré' : 'Non configuré';
+            pill.className = profile.configured ? 'status-badge LIVREE' : 'count-pill';
+        }
+
+        const note = $('diet-status-note');
+        if (note && profile.updatedAt) {
+            const formatted = new Date(profile.updatedAt).toLocaleDateString('fr-FR', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            note.textContent = `Dernière mise à jour : ${formatted}`;
+        }
+    }
+
+    async function loadDietaryProfile() {
+        if (!EJR.getToken()) return;
+        renderAllergenChips();
+        try {
+            const profile = await EJR.api('/api/customer/profile');
+            applyDietaryProfile(profile);
+        } catch (err) {
+            const note = $('diet-status-note');
+            if (note) note.textContent = `Impossible de charger le profil : ${err.message}`;
+        }
     }
 
     // ---------- Mes réservations de table ----------
@@ -115,6 +180,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (!isLoggedIn) {
             reservations = [];
+            selectedAllergens = new Set();
             return;
         }
 
@@ -128,6 +194,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         $('saved-address').value = prefs.address || '';
         $('saved-instructions').value = prefs.instructions || '';
 
+        loadDietaryProfile();
         loadMyReservations();
     }
 
@@ -179,6 +246,46 @@ document.addEventListener('DOMContentLoaded', async () => {
         EJR.clearSession();
         EJR.toast('Vous êtes déconnecté');
         renderAccount();
+    });
+
+    $('allergen-chips')?.addEventListener('click', e => {
+        const chip = e.target.closest('button[data-allergen]');
+        if (!chip) return;
+        const code = chip.dataset.allergen;
+        if (selectedAllergens.has(code)) selectedAllergens.delete(code);
+        else selectedAllergens.add(code);
+        renderAllergenChips();
+    });
+
+    $('dietary-profile-form')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const btn = $('diet-save-btn');
+        btn.disabled = true;
+        btn.textContent = 'Enregistrement...';
+
+        try {
+            const saved = await EJR.api('/api/customer/profile', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    dietType: $('diet-type-select').value,
+                    allergens: [...selectedAllergens],
+                    dislikedIngredients: $('diet-disliked').value.trim() || null
+                })
+            });
+            applyDietaryProfile(saved);
+            EJR.toast('Profil alimentaire enregistré');
+        } catch (err) {
+            if (err.status === 401) {
+                EJR.clearSession();
+                renderAccount();
+                EJR.toast('Session expirée — veuillez vous reconnecter');
+            } else {
+                EJR.toast(err.message || 'Erreur lors de l\'enregistrement');
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Enregistrer mon profil';
+        }
     });
 
     $('saved-address-form').addEventListener('submit', e => {
