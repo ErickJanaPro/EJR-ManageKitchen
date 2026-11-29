@@ -19,7 +19,7 @@ Projet de Master 1 MIAGE. Une plateforme qui relie l'**Espace Client (B2C)**, c'
 
 | Domaine (package) | Développeur | Fonctionnalités |
 |---|---|---|
-| `com.ejr.managekitchen.supplychain` | MEKSEM Rayane | F1 Fournisseurs · F2 Stock · F3 Recettes · F4 Finances |
+| `com.ejr.managekitchen.supplychain` | MEKSEM Rayane | F1 Fournisseurs · F2 Stock · F3 Recettes · F4 Finances· F5 Interface Admin |
 | `com.ejr.managekitchen.operations` | JANA GUANA Erick | F5 Utilisateurs & rôles · F6 Commandes & statuts · F7 Notifications |
 | `com.ejr.managekitchen.customer` | KPINSO-FOLLY Joël | F8 Carte · F9 Recommandations · F10 Assistant IA |
 
@@ -65,6 +65,8 @@ Les tables sont créées automatiquement au démarrage par **Flyway** (`app/src/
 | http://localhost:8080 | Espace client (menu) |
 | http://localhost:8080/swagger-ui.html | Documentation de l'API (bouton **Authorize** pour coller un JWT) |
 | http://localhost:8080/kds/ | Écran de cuisine (KDS) temps réel |
+| http://localhost:8080/admin/index.html | Écran de l'espace Admin |
+
 
 ### Comptes de test (profil `dev`, créés au premier démarrage)
 
