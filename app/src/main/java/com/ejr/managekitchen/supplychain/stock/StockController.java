@@ -3,6 +3,7 @@ package com.ejr.managekitchen.supplychain.stock;
 import com.ejr.managekitchen.supplychain.stock.dto.AdjustRequest;
 import com.ejr.managekitchen.supplychain.stock.dto.ReceiveRequest;
 import com.ejr.managekitchen.supplychain.stock.dto.StockItemResponse;
+import com.ejr.managekitchen.supplychain.stock.dto.StockJournalEntry;
 import com.ejr.managekitchen.supplychain.stock.dto.StockMovementResponse;
 import com.ejr.managekitchen.supplychain.stock.dto.ThresholdRequest;
 import jakarta.validation.Valid;
@@ -35,6 +36,13 @@ public class StockController {
     @PreAuthorize("hasAnyRole('ADMIN','CUISINIER')")
     public List<StockItemResponse> low() {
         return service.findLow().stream().map(StockItemResponse::from).toList();
+    }
+
+    /** Journal global des mouvements, du plus récent au plus ancien (limit : 1 à 500, défaut 100). */
+    @GetMapping("/movements")
+    @PreAuthorize("hasAnyRole('ADMIN','CUISINIER')")
+    public List<StockJournalEntry> journal(@RequestParam(defaultValue = "100") int limit) {
+        return service.recentMovements(limit).stream().map(StockJournalEntry::from).toList();
     }
 
     @GetMapping("/{ingredientId}")

@@ -49,3 +49,19 @@ List<DishResponse> menu = dishService.availableMenu();   // plats actifs avec st
 - Chiffre d'affaires : `OrderQueryService.revenueBetween(...)` (commandes `LIVREE` / `RECUPEREE`).
 - Achats, matière consommée et pertes d'inventaire : mouvements de stock valorisés au **prix de l'ingrédient figé au moment du mouvement** (colonne `stock_movement.unit_price`).
 - La matière est comptée à la commande et le chiffre d'affaires à la remise : de petits écarts sont normaux sur une courte période.
+
+## 6. Back-office d'administration (`/admin/`)
+
+Interface web réservée aux comptes **ADMIN** (HTML/CSS/JS sans dépendance, dans `static/admin/`). Elle se connecte avec `POST /api/auth/login` et envoie le jeton JWT à chaque appel.
+
+| Écran | Contenu | API utilisées |
+|---|---|---|
+| Tableau de bord | CA, matière consommée, marges, pertes, achats, valeur du stock sur une période ; rentabilité des plats ; alertes de stock ; commandes en cours | `/api/finance/*`, `/api/stock/low`, `/api/orders` |
+| Commandes | Liste filtrable, détail avec **ingrédients décrémentés du stock**, changement de statut | `/api/orders`, `/api/orders/{id}/status`, `/api/dishes` |
+| Stock | Niveaux, réception, inventaire, seuils, historique par ingrédient et **journal global** (dont les sorties dues aux commandes) | `/api/stock/*` dont `GET /api/stock/movements` |
+| Plats & recettes | CRUD des plats, fiche technique, allergènes, régimes, disponibilité | `/api/dishes` |
+| Fournisseurs | CRUD des fournisseurs, ajout d'ingrédients | `/api/suppliers` |
+
+- **Sécurité** : seuls les fichiers statiques de `/admin/**` sont publics (`SecurityConfig`, revue des trois membres requise). Toutes les API restent protégées par JWT et par rôle ; un compte non administrateur est refusé dès la connexion.
+- **Affichage** : toutes les données sont insérées dans la page par `textContent` (jamais `innerHTML`), donc un nom de plat ou d'ingrédient ne peut pas injecter de HTML.
+- **Accès** : `http://localhost:8080/admin/` (ou `/admin/index.html`).
