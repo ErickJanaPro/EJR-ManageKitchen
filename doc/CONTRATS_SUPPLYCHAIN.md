@@ -1,0 +1,40 @@
+# Contrats du domaine `supplychain` (Dev 1 — Rayane)
+
+Ce que le domaine **Supply Chain** fournit aux deux autres domaines. Toute modification d'un contrat est annoncée à l'équipe **avant** d'être fusionnée.
+
+## 1. Pour Erick (operations) : ports implémentés
+
+`SupplyChainAdapter` (`supplychain/recipe/`) implémente `MenuCatalogPort` et `StockPort`. Il est actif quand `app.stubs.supplychain=false` (valeur par défaut depuis F3) et remplace `StubSupplyChainAdapter`.
+
+- `findDish(id)` renvoie le plat même s'il est indisponible ; `available` vaut `true` si le plat est actif **et** si le stock couvre au moins une portion.
+- `consumeIngredientsFor(lines)` déduit, pour chaque ingrédient, `quantité de la fiche technique × portions`. Les lignes d'un même plat sont regroupées. Stock insuffisant : `InsufficientStockException` (HTTP 409) avec le nom de l'ingrédient.
+- La méthode rejoint la transaction de la commande (jamais `REQUIRES_NEW`) : si un ingrédient manque, **rien** n'est décrémenté.
+- **Tests** : `application-test.yml` garde `app.stubs.supplychain: true`, car les tests du domaine operations et customer commandent les plats 1 à 4 du simulateur.
+
+## 2. Pour Joël (customer) : menu réel
+
+À injecter dans ton service à la place de `CustomerMenuMockService` :
+
+```java
+@Autowired DishService dishService;
+List<DishResponse> menu = dishService.availableMenu();   // plats actifs avec stock suffisant
+```
+
+`DishResponse` : `id, name, description, price, imageUrl, category, active, available, cost, allergens, diets, lines, createdAt`.
+
+- **Allergènes** : `allergens` utilise les **mêmes noms** que `customer.profile.Allergen` (`GLUTEN`, `LACTOSE`, `FRUITS_A_COQUE`, `ARACHIDES`, `OEUFS`, `SOJA`, `CRUSTACES`, `POISSON`). Pour exclure un plat : `dish.allergens()` contient `profile.allergens().name()`.
+- **Régimes** : `diets` liste les régimes **compatibles** (`VEGETARIEN`, `VEGAN`, `PESCETARIEN`, `SANS_PORC`). Un client `AUCUN` accepte tout. Un client `VEGETARIEN` ne garde que les plats dont `diets` contient `VEGETARIEN`.
+- Pas de dépendance de code entre les deux domaines : le rapprochement se fait par le nom des constantes.
+- `GET /api/customer/menu` (public) reste ta route : c'est à toi de l'alimenter avec `availableMenu()`.
+
+## 3. API back-office (ADMIN, lecture CUISINIER)
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/api/dishes`, `/api/dishes/menu`, `/api/dishes/{id}` | ADMIN, CUISINIER |
+| POST / PUT / DELETE | `/api/dishes[/{id}]` | ADMIN |
+| GET / POST / PUT | `/api/stock/...` | voir F2 |
+
+## 4. Pour F4 Finances
+
+`DishResponse.cost` : coût matière d'une portion (somme `quantité × prix unitaire`). Le chiffre d'affaires vient de `OrderQueryService.revenueBetween(...)`.
