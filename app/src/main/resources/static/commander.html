@@ -48,6 +48,19 @@
             </a>
         </section>
 
+        <!-- Filtres rapides régimes & allergènes (accessibles à tous) -->
+        <section id="diet-filter-bar" class="diet-filter-bar" aria-label="Filtrer par régime et allergènes">
+            <span class="filter-bar-label">Filtrer :</span>
+            <button type="button" class="filter-chip" data-filter-diet="VEGETARIEN">Végétarien</button>
+            <button type="button" class="filter-chip" data-filter-diet="VEGAN">Vegan</button>
+            <button type="button" class="filter-chip" data-filter-diet="SANS_PORC">Sans porc</button>
+            <button type="button" class="filter-chip" data-exclude-allergen="GLUTEN">Sans gluten</button>
+            <button type="button" class="filter-chip" data-exclude-allergen="LACTOSE">Sans lactose</button>
+            <button type="button" class="filter-chip" data-exclude-allergen="FRUITS_A_COQUE">Sans fruits à coque</button>
+            <button type="button" class="filter-chip" data-exclude-allergen="OEUFS">Sans œufs</button>
+            <button type="button" id="reset-diet-filters-btn" class="filter-reset-btn hidden">Réinitialiser</button>
+        </section>
+
         <!-- Liste des plats groupés par catégorie -->
         <div id="menu-sections">
             <p style="color:var(--muted); padding:2.5rem 0;">Chargement de la carte...</p>
