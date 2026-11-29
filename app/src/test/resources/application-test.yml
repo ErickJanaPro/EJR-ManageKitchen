@@ -10,3 +10,5 @@ spring:
 app:
   jwt:
     secret: test-secret-ejr-managekitchen-0123456789-abcdefghij
+  stubs:
+    supplychain: true   # les tests operations/customer commandent les plats 1 à 4 du simulateur
