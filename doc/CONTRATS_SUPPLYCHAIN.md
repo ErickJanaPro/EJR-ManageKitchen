@@ -38,3 +38,14 @@ List<DishResponse> menu = dishService.availableMenu();   // plats actifs avec st
 ## 4. Pour F4 Finances
 
 `DishResponse.cost` : coût matière d'une portion (somme `quantité × prix unitaire`). Le chiffre d'affaires vient de `OrderQueryService.revenueBetween(...)`.
+
+## 5. Finances (F4) : API ADMIN
+
+| Méthode | Route | Contenu |
+|---|---|---|
+| GET | `/api/finance/summary?from=AAAA-MM-JJ&to=AAAA-MM-JJ` | Synthèse d'une période (défaut : du 1er du mois à aujourd'hui) |
+| GET | `/api/finance/dishes` | Coût, marge et taux de marge d'une portion pour chaque plat actif |
+
+- Chiffre d'affaires : `OrderQueryService.revenueBetween(...)` (commandes `LIVREE` / `RECUPEREE`).
+- Achats, matière consommée et pertes d'inventaire : mouvements de stock valorisés au **prix de l'ingrédient figé au moment du mouvement** (colonne `stock_movement.unit_price`).
+- La matière est comptée à la commande et le chiffre d'affaires à la remise : de petits écarts sont normaux sur une courte période.
