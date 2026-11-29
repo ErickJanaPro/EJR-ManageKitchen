@@ -4,6 +4,7 @@ import com.ejr.managekitchen.operations.order.port.InsufficientStockException;
 import com.ejr.managekitchen.supplychain.shared.ResourceNotFoundException;
 import com.ejr.managekitchen.supplychain.supplier.Ingredient;
 import com.ejr.managekitchen.supplychain.supplier.IngredientRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +44,12 @@ public class StockService {
 
     public StockItem get(Long ingredientId) {
         return getOrCreate(ingredientId);
+    }
+
+    /** Journal global du stock (entrées, commandes, ajustements), limité à 1..500 lignes. */
+    @Transactional(readOnly = true)
+    public List<StockMovement> recentMovements(int limit) {
+        return movements.findRecent(PageRequest.of(0, Math.max(1, Math.min(limit, 500))));
     }
 
     public List<StockMovement> movementsOf(Long ingredientId) {

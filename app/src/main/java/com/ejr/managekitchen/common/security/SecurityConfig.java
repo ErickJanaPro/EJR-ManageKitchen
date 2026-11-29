@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/", "/index.html", "/kds/**", "/favicon.ico", "/error").permitAll()
                         .requestMatchers("/*.html", "/*.css", "/*.js").permitAll() // front client (Dev 3)
+                        .requestMatchers("/admin/**").permitAll() // back-office (Dev 1) : fichiers statiques seulement, les API restent protégées par JWT + rôle
                         .requestMatchers("/ws/**").permitAll() // le JWT est vérifié au CONNECT STOMP
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Domaine operations (Dev 2)

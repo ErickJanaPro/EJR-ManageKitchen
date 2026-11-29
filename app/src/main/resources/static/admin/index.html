@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>ejr kitchen · Administration</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+    <noscript><p class="noscript">JavaScript est nécessaire pour utiliser l'interface d'administration.</p></noscript>
+
+    <!-- Connexion -->
+    <section id="login-screen" class="login" hidden>
+        <form id="login-form" class="login-card" novalidate>
+            <p class="brand">ejr kitchen</p>
+            <h1>Administration</h1>
+            <label for="login-email">E-mail</label>
+            <input id="login-email" type="email" autocomplete="username" required>
+            <label for="login-password">Mot de passe</label>
+            <input id="login-password" type="password" autocomplete="current-password" required>
+            <p id="login-error" class="form-error" role="alert"></p>
+            <button id="login-submit" class="btn btn-primary" type="submit">Se connecter</button>
+            <p class="hint">Réservé aux comptes administrateur.</p>
+        </form>
+    </section>
+
+    <!-- Application -->
+    <div id="app" class="shell" hidden>
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="brand">ejr kitchen</span>
+                <span class="sidebar-sub">Administration</span>
+            </div>
+            <nav id="nav" aria-label="Navigation principale">
+                <a href="#/dashboard" data-route="dashboard">Tableau de bord</a>
+                <a href="#/orders" data-route="orders">Commandes</a>
+                <a href="#/stock" data-route="stock">Stock</a>
+                <a href="#/dishes" data-route="dishes">Plats &amp; recettes</a>
+                <a href="#/suppliers" data-route="suppliers">Fournisseurs</a>
+            </nav>
+            <div class="user-box">
+                <span id="user-name" class="user-name"></span>
+                <button id="logout" class="btn btn-ghost" type="button">Déconnexion</button>
+            </div>
+        </aside>
+        <main id="view" class="view" tabindex="-1"></main>
+    </div>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <dialog id="modal" class="modal" aria-modal="true"></dialog>
+
+    <script src="/admin/admin.js"></script>
+</body>
+</html>

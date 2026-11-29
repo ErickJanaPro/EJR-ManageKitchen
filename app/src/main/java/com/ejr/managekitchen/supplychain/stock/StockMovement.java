@@ -30,6 +30,10 @@ public class StockMovement {
     @Column(length = 255)
     private String reason;
 
+    /** Prix unitaire de l'ingrédient à la date du mouvement (valorisation fiable pour F4 Finances). */
+    @Column(name = "unit_price", precision = 10, scale = 2)
+    private BigDecimal unitPrice;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -41,6 +45,7 @@ public class StockMovement {
         this.type = type;
         this.delta = delta;
         this.reason = reason;
+        this.unitPrice = ingredient.getUnitPrice();
         this.createdAt = LocalDateTime.now();
     }
 
@@ -49,5 +54,6 @@ public class StockMovement {
     public MovementType getType() { return type; }
     public BigDecimal getDelta() { return delta; }
     public String getReason() { return reason; }
+    public BigDecimal getUnitPrice() { return unitPrice; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }
