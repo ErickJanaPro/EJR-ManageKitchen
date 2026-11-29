@@ -1,7 +1,7 @@
 package com.ejr.managekitchen.customer.recommendation;
 
 import com.ejr.managekitchen.common.security.AuthenticatedUser;
-import com.ejr.managekitchen.customer.menu.CustomerMenuMockService;
+import com.ejr.managekitchen.customer.menu.CustomerMenuService;
 import com.ejr.managekitchen.customer.menu.dto.MenuDTO;
 import com.ejr.managekitchen.customer.profile.Allergen;
 import com.ejr.managekitchen.customer.profile.CustomerProfileService;
@@ -17,11 +17,12 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * F9b — Moteur de recommandations personnalisées basé sur le profil alimentaire (F9a)
- * et les plats disponibles du menu. Sert également de fallback déterministe à F10.
+ * et les plats disponibles du menu temps réel (supplychain). Sert aussi de fallback à F10.
  */
 @Service
 @Transactional(readOnly = true)
@@ -47,11 +48,11 @@ public class RecommendationService {
             Allergen.POISSON, "Poisson"
     );
 
-    private final CustomerMenuMockService menuService;
+    private final CustomerMenuService menuService;
     private final CustomerProfileService profileService;
     private final DishDietaryAnalyzer dietaryAnalyzer;
 
-    public RecommendationService(CustomerMenuMockService menuService,
+    public RecommendationService(CustomerMenuService menuService,
                                  CustomerProfileService profileService,
                                  DishDietaryAnalyzer dietaryAnalyzer) {
         this.menuService = menuService;
@@ -65,7 +66,7 @@ public class RecommendationService {
 
     public RecommendationsResponse getRecommendationsForClient(Long clientId) {
         CustomerProfileResponse profile = profileService.getProfileByClientId(clientId);
-        List<MenuDTO> availableDishes = menuService.getAvailableMenu().stream()
+        List<MenuDTO> availableDishes = menuService.getMenu().stream()
                 .filter(MenuDTO::disponible)
                 .toList();
 
@@ -73,8 +74,8 @@ public class RecommendationService {
         List<ExcludedDishResponse> excluded = new ArrayList<>();
 
         for (MenuDTO dish : availableDishes) {
-            List<Allergen> detectedAllergens = dietaryAnalyzer.detectAllergens(dish);
-            List<String> exclusionReasons = evaluateExclusions(dish, profile, detectedAllergens);
+            List<Allergen> dishAllergens = parseAllergens(dish.allergenes());
+            List<String> exclusionReasons = evaluateExclusions(dish, profile, dishAllergens);
 
             if (!exclusionReasons.isEmpty()) {
                 excluded.add(new ExcludedDishResponse(dish.id(), dish.nom(), exclusionReasons));
@@ -83,7 +84,7 @@ public class RecommendationService {
 
             int score = computeScore(dish, profile);
             List<String> reasons = buildReasons(dish, profile);
-            recommended.add(new RecommendedDishResponse(dish, score, reasons, detectedAllergens));
+            recommended.add(new RecommendedDishResponse(dish, score, reasons, dishAllergens));
         }
 
         recommended.sort(Comparator
@@ -104,15 +105,17 @@ public class RecommendationService {
 
     private List<String> evaluateExclusions(MenuDTO dish,
                                             CustomerProfileResponse profile,
-                                            List<Allergen> detectedAllergens) {
+                                            List<Allergen> dishAllergens) {
         List<String> reasons = new ArrayList<>();
 
-        if (!dietaryAnalyzer.isCompatibleWithDiet(dish, profile.dietType(), detectedAllergens)) {
+        if (profile.dietType() != null
+                && profile.dietType() != DietType.AUCUN
+                && !dish.regimes().contains(profile.dietType().name())) {
             reasons.add("Non compatible " + DIET_LABELS.getOrDefault(profile.dietType(), profile.dietType().name()));
         }
 
         List<String> conflictingAllergens = profile.allergens().stream()
-                .filter(detectedAllergens::contains)
+                .filter(dishAllergens::contains)
                 .map(a -> ALLERGEN_LABELS.getOrDefault(a, a.name()))
                 .toList();
         if (!conflictingAllergens.isEmpty()) {
@@ -158,7 +161,7 @@ public class RecommendationService {
         if (!profile.allergens().isEmpty()) {
             if (profile.allergens().size() == 1) {
                 Allergen only = profile.allergens().get(0);
-                reasons.add("Sans " + ALLERGEN_LABELS.getOrDefault(only, only.name()).toLowerCase(java.util.Locale.ROOT));
+                reasons.add("Sans " + ALLERGEN_LABELS.getOrDefault(only, only.name()).toLowerCase(Locale.ROOT));
             } else {
                 reasons.add("Sans vos allergènes");
             }
@@ -173,5 +176,18 @@ public class RecommendationService {
         }
 
         return reasons;
+    }
+
+    private static List<Allergen> parseAllergens(List<String> names) {
+        List<Allergen> result = new ArrayList<>();
+        for (String name : names) {
+            try {
+                result.add(Allergen.valueOf(name));
+            } catch (IllegalArgumentException ignored) {
+                
+            }
+        }
+        result.sort(Comparator.comparingInt(Enum::ordinal));
+        return result;
     }
 }

@@ -193,4 +193,14 @@ public class DishDietaryAnalyzer {
         }
         return result;
     }
+
+    public List<String> compatibleDiets(MenuDTO dish, List<Allergen> detectedAllergens) {
+        List<String> compatible = new ArrayList<>();
+        for (DietType diet : DietType.values()) {
+            if (diet != DietType.AUCUN && isCompatibleWithDiet(dish, diet, detectedAllergens)) {
+                compatible.add(diet.name());
+            }
+        }
+        return compatible;
+    }
 }

@@ -3,9 +3,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const MAX_RADIUS_KM = EJR.RESTAURANT.radiusMeters / 1000;
 
+    const DIET_LABELS = {
+        VEGETARIEN: 'Végétarien',
+        VEGAN: 'Vegan',
+        PESCETARIEN: 'Pescétarien',
+        SANS_PORC: 'Sans porc'
+    };
+
+    const ALLERGEN_LABELS = {
+        GLUTEN: 'Gluten',
+        LACTOSE: 'Lactose',
+        FRUITS_A_COQUE: 'Fruits à coque',
+        ARACHIDES: 'Arachides',
+        OEUFS: 'Œufs',
+        SOJA: 'Soja',
+        CRUSTACES: 'Crustacés',
+        POISSON: 'Poisson'
+    };
+
     const state = {
         dishes: [],
         activeCategory: 'ALL',
+        selectedDietFilter: null,
+        excludedAllergens: new Set(),
+        recommendationsData: null,
+        excludedByProfile: new Map(),
+        hideIncompatible: true,
         prefs: EJR.getDeliveryPrefs(),
         draftMode: 'RETRAIT',
         draftLocation: null,
@@ -18,7 +41,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const $ = id => document.getElementById(id);
 
-    // ---------- Catégorisation (compatible mock actuel & futur menu F3) ----------
+    // ---------- Utilitaires ----------
     function inferCategory(dish) {
         if (dish.categorie) return dish.categorie;
         const name = String(dish.nom || '').toLowerCase();
@@ -40,6 +63,137 @@ document.addEventListener('DOMContentLoaded', async () => {
         return Math.max(15, Math.round(10 + km * 3.5));
     }
 
+    function matchesActiveFilters(dish) {
+        if (state.hideIncompatible && state.excludedByProfile.has(dish.id)) {
+            return false;
+        }
+        if (state.selectedDietFilter) {
+            const diets = Array.isArray(dish.regimes) ? dish.regimes : [];
+            if (!diets.includes(state.selectedDietFilter)) return false;
+        }
+        if (state.excludedAllergens.size > 0) {
+            const allergens = Array.isArray(dish.allergenes) ? dish.allergenes : [];
+            for (const blocked of state.excludedAllergens) {
+                if (allergens.includes(blocked)) return false;
+            }
+        }
+        return true;
+    }
+
+    // ---------- Rendu F9b (Recommandations personnalisées) ----------
+    function renderRecommendationsSlot() {
+        const slot = $('f9-recommendations-slot');
+        const data = state.recommendationsData;
+
+        if (!EJR.getToken() || !data) {
+            slot.className = 'f9-banner';
+            slot.innerHTML = `
+                <div>
+                    <strong>Suggestions personnalisées &amp; filtres allergènes</strong>
+                    <p>Connectez-vous et renseignez votre profil alimentaire pour filtrer automatiquement la carte.</p>
+                </div>
+                <a href="profil.html?redirect=commander.html" class="btn btn-outline" style="padding:0.5rem 1.1rem; font-size:0.84rem;">
+                    Mon profil
+                </a>
+            `;
+            return;
+        }
+
+        if (!data.profileConfigured) {
+            slot.className = 'f9-banner';
+            slot.innerHTML = `
+                <div>
+                    <strong>Personnalisez votre carte selon vos allergies</strong>
+                    <p>Aucun régime ou allergène enregistré pour le moment. Configurez votre profil F9 en 10 secondes.</p>
+                </div>
+                <a href="profil.html" class="btn btn-primary" style="padding:0.5rem 1.1rem; font-size:0.84rem;">
+                    Configurer mon profil
+                </a>
+            `;
+            return;
+        }
+
+        const profileParts = [];
+        if (data.dietType && data.dietType !== 'AUCUN') {
+            profileParts.push(DIET_LABELS[data.dietType] || data.dietType);
+        }
+        if (data.excludedAllergens?.length) {
+            const labels = data.excludedAllergens.map(a => ALLERGEN_LABELS[a] || a);
+            profileParts.push(`Sans ${labels.join(', ')}`);
+        }
+        if (data.dislikedIngredients) {
+            profileParts.push(`Évité : ${data.dislikedIngredients}`);
+        }
+
+        const excludedCount = data.excludedDishes?.length || 0;
+        const topRecos = (data.recommendations || []).slice(0, 3);
+
+        slot.className = 'f9-section';
+        slot.innerHTML = `
+            <div class="f9-section-head">
+                <div>
+                    <h2>Sélectionné pour vous (${Number(data.compatibleCount)}/${Number(data.totalAvailableDishes)} plats compatibles)</h2>
+                    <p class="f9-section-sub">
+                        ${profileParts.length ? `Profil actif : ${EJR.esc(profileParts.join(' · '))}` : 'Profil alimentaire actif'}
+                    </p>
+                </div>
+                <div class="f9-head-actions">
+                    ${excludedCount > 0 ? `
+                        <button type="button"
+                                id="toggle-hide-incompatible-btn"
+                                class="f9-toggle-btn ${state.hideIncompatible ? 'active' : ''}">
+                            ${state.hideIncompatible
+                                ? `Plats incompatibles masqués (${excludedCount})`
+                                : `Masquer les incompatibles (${excludedCount})`}
+                        </button>
+                    ` : ''}
+                    <a href="profil.html" class="btn btn-outline btn-sm">Modifier mon profil</a>
+                </div>
+            </div>
+            ${topRecos.length > 0 ? `
+                <div class="reco-grid">
+                    ${topRecos.map(item => `
+                        <article class="reco-card">
+                            <div class="reco-card-top">
+                                <img class="reco-card-thumb"
+                                     src="${EJR.esc(EJR.getDishPhoto(item.dish))}"
+                                     alt="${EJR.esc(item.dish.nom)}"
+                                     loading="lazy">
+                                <div>
+                                    <h3 class="reco-card-title">${EJR.esc(item.dish.nom)}</h3>
+                                    <div class="reco-reasons">
+                                        ${(item.reasons || []).map(r => `<span class="reco-reason-pill">${EJR.esc(r)}</span>`).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="reco-card-foot">
+                                <strong>${EJR.formatPrice(item.dish.prix)}</strong>
+                                <button type="button" class="btn-add-mini" data-add-dish="${Number(item.dish.id)}">
+                                    + Ajouter
+                                </button>
+                            </div>
+                        </article>
+                    `).join('')}
+                </div>
+            ` : `
+                <p style="margin:0; color:var(--muted); font-size:0.9rem;">
+                    Aucun plat disponible ne correspond exactement à tous vos critères aujourd'hui.
+                </p>
+            `}
+        `;
+    }
+
+    function syncFilterBarUi() {
+        document.querySelectorAll('#diet-filter-bar button[data-filter-diet]').forEach(btn => {
+            btn.classList.toggle('active', state.selectedDietFilter === btn.dataset.filterDiet);
+        });
+        document.querySelectorAll('#diet-filter-bar button[data-exclude-allergen]').forEach(btn => {
+            btn.classList.toggle('active', state.excludedAllergens.has(btn.dataset.excludeAllergen));
+        });
+        const hasManualFilter = Boolean(state.selectedDietFilter || state.excludedAllergens.size > 0);
+        $('reset-diet-filters-btn')?.classList.toggle('hidden', !hasManualFilter);
+    }
+
     // ---------- Rendu du menu & des catégories ----------
     function renderCategoryTabs() {
         const categories = [...new Set(state.dishes.map(inferCategory))];
@@ -47,6 +201,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             { id: 'ALL', label: 'Toute la carte' },
             ...categories.map(c => ({ id: c, label: c }))
         ];
+
+        if (state.activeCategory !== 'ALL' && !categories.includes(state.activeCategory)) {
+            state.activeCategory = 'ALL';
+        }
 
         $('category-tabs').innerHTML = tabs.map(t => `
             <button type="button"
@@ -57,59 +215,97 @@ document.addEventListener('DOMContentLoaded', async () => {
         `).join('');
     }
 
+    function renderDishTags(plat) {
+        const tags = [];
+        const exclusionReasons = state.excludedByProfile.get(plat.id);
+
+        if (exclusionReasons?.length) {
+            tags.push(`<span class="tag-warning">⚠ ${EJR.esc(exclusionReasons[0])}</span>`);
+        }
+
+        (plat.regimes || []).slice(0, 2).forEach(code => {
+            if (DIET_LABELS[code]) {
+                tags.push(`<span class="tag-diet">${EJR.esc(DIET_LABELS[code])}</span>`);
+            }
+        });
+
+        if (plat.allergenes?.length) {
+            const labels = plat.allergenes.map(a => ALLERGEN_LABELS[a] || a);
+            tags.push(`<span class="tag-allergen">Allergènes : ${EJR.esc(labels.join(', '))}</span>`);
+        }
+
+        return tags.length ? `<div class="bao-card-tags">${tags.join('')}</div>` : '';
+    }
+
     function renderMenu() {
         const container = $('menu-sections');
         if (state.dishes.length === 0) {
-            container.innerHTML = '<p style="color:var(--muted); padding:2rem 0;">Aucun plat disponible pour le moment.</p>';
+            container.innerHTML = '<p style="color:var(--muted); padding:2rem 0;">Aucun plat disponible en stock pour le moment.</p>';
             return;
         }
 
+        const visibleDishes = state.dishes.filter(matchesActiveFilters);
         const groups = new Map();
-        for (const dish of state.dishes) {
+        for (const dish of visibleDishes) {
             const cat = inferCategory(dish);
             if (state.activeCategory !== 'ALL' && cat !== state.activeCategory) continue;
             if (!groups.has(cat)) groups.set(cat, []);
             groups.get(cat).push(dish);
         }
 
+        if (groups.size === 0) {
+            container.innerHTML = `
+                <div style="padding:2.5rem 0; text-align:center;">
+                    <p style="color:var(--muted); margin:0 0 1rem;">Aucun plat ne correspond aux filtres sélectionnés.</p>
+                    <button type="button" id="clear-all-filters-inline" class="btn btn-outline btn-sm">
+                        Afficher toute la carte
+                    </button>
+                </div>
+            `;
+            return;
+        }
+
         container.innerHTML = [...groups.entries()].map(([cat, list]) => `
             <section class="menu-section">
                 <h2 class="menu-section-title">${EJR.esc(cat)}</h2>
                 <div class="bao-grid">
-                    ${list.map(plat => `
-                        <article class="bao-card ${plat.disponible ? '' : 'unavailable'}">
-                            <div class="bao-card-info">
-                                <h3 class="bao-card-title">${EJR.esc(plat.nom)}</h3>
-                                <p class="bao-card-desc">${EJR.esc(plat.description)}</p>
-                                <div class="bao-card-bottom">
-                                    <span class="bao-card-price">${EJR.formatPrice(plat.prix)}</span>
-                                    <button type="button"
-                                            class="btn-add-mini"
-                                            data-add-dish="${Number(plat.id)}"
-                                            ${plat.disponible ? '' : 'disabled'}>
-                                        ${plat.disponible ? '+ Ajouter' : 'Indisponible'}
-                                    </button>
+                    ${list.map(plat => {
+                        const incompatible = state.excludedByProfile.has(plat.id);
+                        return `
+                            <article class="bao-card ${plat.disponible ? '' : 'unavailable'} ${incompatible ? 'incompatible-profile' : ''}">
+                                <div class="bao-card-info">
+                                    <h3 class="bao-card-title">${EJR.esc(plat.nom)}</h3>
+                                    <p class="bao-card-desc">${EJR.esc(plat.description)}</p>
+                                    ${renderDishTags(plat)}
+                                    <div class="bao-card-bottom">
+                                        <span class="bao-card-price">${EJR.formatPrice(plat.prix)}</span>
+                                        <button type="button"
+                                                class="btn-add-mini"
+                                                data-add-dish="${Number(plat.id)}"
+                                                ${plat.disponible ? '' : 'disabled'}>
+                                            ${plat.disponible ? '+ Ajouter' : 'Indisponible'}
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
-                            <img class="bao-card-img"
-                                 src="${EJR.esc(EJR.getDishPhoto(plat))}"
-                                 alt="${EJR.esc(plat.nom)}"
-                                 loading="lazy">
-                        </article>
-                    `).join('')}
+                                <img class="bao-card-img"
+                                     src="${EJR.esc(EJR.getDishPhoto(plat))}"
+                                     alt="${EJR.esc(plat.nom)}"
+                                     loading="lazy">
+                            </article>
+                        `;
+                    }).join('')}
                 </div>
             </section>
         `).join('');
     }
 
-    // ---------- Barre inférieure & indicateurs de mode ----------
+    // ---------- Barre inférieure réductible & indicateurs de mode ----------
     function setBottomBarCollapsed(collapsed) {
         $('order-bottom-bar')?.classList.toggle('hidden', collapsed);
         $('expand-bottom-bar-btn')?.classList.toggle('hidden', !collapsed);
         document.body.classList.toggle('bar-collapsed', collapsed);
         sessionStorage.setItem('ejr_bar_collapsed', collapsed ? '1' : '0');
     }
-
 
     function syncModeIndicators() {
         const isDelivery = state.prefs.fulfillmentType === 'LIVRAISON';
@@ -145,8 +341,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         $('bottom-cart-total').textContent = EJR.formatPrice(total);
 
         const fabBadge = $('fab-cart-badge');
-        fabBadge.textContent = String(count);
-        fabBadge.classList.toggle('hidden', count === 0);
+        if (fabBadge) {
+            fabBadge.textContent = String(count);
+            fabBadge.classList.toggle('hidden', count === 0);
+        }
     }
 
     // ---------- Modale Bao Family + Mini-carte Leaflet ----------
@@ -303,7 +501,34 @@ document.addEventListener('DOMContentLoaded', async () => {
         }, { enableHighAccuracy: true, timeout: 8000 });
     }
 
-    // ---------- Validation de commande (POST /api/orders + /api/customer/deliveries) ----------
+    // ---------- Chargement & rafraîchissement menu + recommandations ----------
+    async function loadMenuAndRecommendations() {
+        try {
+            const menuPromise = EJR.api('/api/customer/menu');
+            const recoPromise = EJR.getToken()
+                ? EJR.api('/api/customer/recommendations').catch(err => {
+                    if (err.status === 401) EJR.clearSession();
+                    return null;
+                })
+                : Promise.resolve(null);
+
+            const [dishes, recos] = await Promise.all([menuPromise, recoPromise]);
+            state.dishes = dishes;
+            state.recommendationsData = recos;
+            state.excludedByProfile = new Map(
+                (recos?.excludedDishes || []).map(e => [e.dishId, e.exclusionReasons || []])
+            );
+
+            renderRecommendationsSlot();
+            syncFilterBarUi();
+            renderCategoryTabs();
+            renderMenu();
+        } catch (err) {
+            $('menu-sections').innerHTML = `<p style="color:var(--danger); padding:2rem 0;">Impossible de charger la carte : ${EJR.esc(err.message)}</p>`;
+        }
+    }
+
+    // ---------- Validation de commande ----------
     async function submitCheckout() {
         if (state.submitting) return;
         const items = EJR.loadCart();
@@ -370,6 +595,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             $('order-confirm-link').href = `suivi.html?orderId=${order.id}`;
             $('order-confirm-banner').classList.remove('hidden');
             window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            // Rafraîchit immédiatement le menu pour refléter le stock mis à jour
+            await loadMenuAndRecommendations();
         } catch (err) {
             if (err.status === 401) {
                 EJR.clearSession();
@@ -377,6 +605,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 location.href = 'profil.html?redirect=commander.html%3Fcheckout%3D1';
             } else {
                 EJR.toast(`Erreur : ${err.message}`);
+                await loadMenuAndRecommendations();
             }
         } finally {
             state.submitting = false;
@@ -396,15 +625,59 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderMenu();
     });
 
+    $('diet-filter-bar').addEventListener('click', e => {
+        const dietBtn = e.target.closest('button[data-filter-diet]');
+        if (dietBtn) {
+            const code = dietBtn.dataset.filterDiet;
+            state.selectedDietFilter = state.selectedDietFilter === code ? null : code;
+            syncFilterBarUi();
+            renderMenu();
+            return;
+        }
+        const allergenBtn = e.target.closest('button[data-exclude-allergen]');
+        if (allergenBtn) {
+            const code = allergenBtn.dataset.excludeAllergen;
+            if (state.excludedAllergens.has(code)) state.excludedAllergens.delete(code);
+            else state.excludedAllergens.add(code);
+            syncFilterBarUi();
+            renderMenu();
+            return;
+        }
+        if (e.target.closest('#reset-diet-filters-btn')) {
+            state.selectedDietFilter = null;
+            state.excludedAllergens.clear();
+            syncFilterBarUi();
+            renderMenu();
+        }
+    });
+
+    document.addEventListener('click', e => {
+        const addBtn = e.target.closest('button[data-add-dish]');
+        if (addBtn) {
+            const dish = state.dishes.find(p => p.id === Number(addBtn.dataset.addDish));
+            if (dish) EJR.addToCart(dish);
+            return;
+        }
+        if (e.target.closest('#toggle-hide-incompatible-btn')) {
+            state.hideIncompatible = !state.hideIncompatible;
+            renderRecommendationsSlot();
+            renderMenu();
+            return;
+        }
+        if (e.target.closest('#clear-all-filters-inline')) {
+            state.selectedDietFilter = null;
+            state.excludedAllergens.clear();
+            state.hideIncompatible = false;
+            state.activeCategory = 'ALL';
+            syncFilterBarUi();
+            renderRecommendationsSlot();
+            renderCategoryTabs();
+            renderMenu();
+        }
+    });
+
     $('collapse-bottom-bar-btn').addEventListener('click', () => setBottomBarCollapsed(true));
     $('expand-bottom-bar-btn').addEventListener('click', () => setBottomBarCollapsed(false));
-
-    $('menu-sections').addEventListener('click', e => {
-        const btn = e.target.closest('button[data-add-dish]');
-        if (!btn) return;
-        const dish = state.dishes.find(p => p.id === Number(btn.dataset.addDish));
-        if (dish) EJR.addToCart(dish);
-    });
 
     $('change-mode-top-btn').addEventListener('click', openModeModal);
     $('bottom-mode-btn').addEventListener('click', openModeModal);
@@ -445,19 +718,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('ejr:cart-changed', syncBottomCart);
     window.addEventListener('ejr:checkout-requested', submitCheckout);
 
+    // Recharge automatiquement le menu si l'admin a modifié le stock pendant que l'onglet était en arrière-plan
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            loadMenuAndRecommendations();
+        }
+    });
+
     // ---------- Chargement initial ----------
     syncModeIndicators();
     syncBottomCart();
-
     setBottomBarCollapsed(sessionStorage.getItem('ejr_bar_collapsed') === '1');
-
-    try {
-        state.dishes = await EJR.api('/api/customer/menu');
-        renderCategoryTabs();
-        renderMenu();
-    } catch (err) {
-        $('menu-sections').innerHTML = `<p style="color:var(--danger); padding:2rem 0;">Impossible de charger la carte : ${EJR.esc(err.message)}</p>`;
-    }
+    await loadMenuAndRecommendations();
 
     const params = new URLSearchParams(location.search);
     if (params.get('checkout') === '1') {
