@@ -1,0 +1,12 @@
+.git
+.github
+.gradle
+**/build
+**/bin
+.idea
+.vscode
+.metals
+.bloop
+.bsp
+.env
+doc

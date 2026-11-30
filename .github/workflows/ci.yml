@@ -104,3 +104,13 @@ jobs:
         with:
           name: dossier-pdf
           path: doc/DOSSIER.pdf
+
+
+  # Vérifie que l'image Docker de l'application se construit (conteneurisation)
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construction de l'image
+        run: docker build -t ejr-managekitchen:ci .
