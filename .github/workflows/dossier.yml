@@ -1,0 +1,35 @@
+# Compile le dossier du projet (Markdown -> PDF), uniquement quand il change.
+name: Dossier PDF
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ["doc/**", ".github/workflows/dossier.yml"]
+  pull_request:
+    branches: [main, develop]
+    paths: ["doc/**", ".github/workflows/dossier.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dossier:
+    name: Dossier PDF
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pandoc + LaTeX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends pandoc texlive-xetex texlive-lang-french texlive-fonts-recommended lmodern > /dev/null
+      - name: Compilation
+        run: |
+          cd doc
+          pandoc DOSSIER.md -o DOSSIER.pdf --pdf-engine=xelatex --toc --number-sections \
+            -V lang=fr -V geometry:margin=2.2cm -V colorlinks=true
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dossier-pdf
+          path: doc/DOSSIER.pdf

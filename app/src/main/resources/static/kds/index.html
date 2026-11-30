@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Écran de cuisine — KDS</title>
   <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  
+  
   <style>
     :root { --bg:#f4f6f8; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
             --new:#c62828; --prep:#e65100; --ready:#2e7d32; --brand:#1f3a5f; }
@@ -40,6 +42,14 @@
     .card button { width: 100%; color: #fff; }
     .btn-prep { background: var(--prep); } .btn-ready { background: var(--ready); } .btn-done { background: var(--brand); }
     @media (max-width: 800px) { #board { grid-template-columns: 1fr; } }
+    #toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); max-width: 90vw;
+             padding: .7rem 1rem; border-radius: 8px; color: #fff; background: var(--brand);
+             box-shadow: 0 4px 12px rgba(0,0,0,.2); opacity: 0; pointer-events: none; transition: opacity .2s; }
+    #toast.show { opacity: 1; }
+    #toast.error { background: var(--new); }
+
+
+
   </style>
 </head>
 <body>
@@ -48,7 +58,7 @@
   <span id="ws-status" class="status off">Déconnecté</span>
   <button id="logout" style="display:none">Déconnexion</button>
 </header>
-
+<div id="toast" role="status" aria-live="polite"></div>
 <form id="login">
   <h2 style="margin-top:0">Connexion cuisine</h2>
   <label>E-mail <input id="email" type="email" value="cuisinier@ejr.local" required></label>
@@ -73,18 +83,44 @@
   const orders = new Map();
   let token = null;
   let stomp = null;
+  let toastTimer = null;
 
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /** Message affiché quelques secondes en bas de l'écran (remplace alert(), qui bloque la page). */
+  function showMessage(text, type = "info") {
+    const el = $("#toast");
+    el.textContent = text;
+    el.className = "show" + (type === "error" ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = ""; }, 4000);
+  }
 
   async function api(path, options = {}) {
     const res = await fetch(path, {
       ...options,
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...options.headers }
     });
+    if (res.status === 401 && token) {
+      sessionExpired();
+      throw new Error("Session expirée");
+    }
     const body = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) throw new Error(body?.message || ("Erreur " + res.status));
     return body;
+  }
+
+  /** Jeton expiré ou invalide : on coupe le temps réel et on revient à l'écran de connexion. */
+  function sessionExpired() {
+    token = null;
+    if (stomp) { stomp.deactivate(); stomp = null; }
+    orders.clear();
+    setStatus(false);
+    $("#board").style.display = "none";
+    $("#logout").style.display = "none";
+    $("#login").style.display = "block";
+    $("#login-error").textContent = "Session expirée : reconnectez-vous.";
   }
 
   $("#login").addEventListener("submit", async e => {
@@ -97,7 +133,7 @@
       });
       if (!["CUISINIER", "ADMIN"].includes(auth.user.role)) throw new Error("Compte cuisinier ou admin requis");
       token = auth.accessToken;
-      await start();
+      start();
     } catch (err) {
       $("#login-error").textContent = err.message;
     }
@@ -105,13 +141,19 @@
 
   $("#logout").addEventListener("click", () => location.reload());
 
-  async function start() {
+  function start() {
     $("#login").style.display = "none";
     $("#board").style.display = "grid";
     $("#logout").style.display = "inline-block";
-    (await api("/api/kitchen/orders")).forEach(o => orders.set(o.id, o));
+    connect(); // la liste des commandes est chargée à chaque connexion (voir onConnect)
+  }
+
+  /** Recharge toutes les commandes en cours : au démarrage et après chaque reconnexion. */
+  async function refresh() {
+    const list = await api("/api/kitchen/orders");
+    orders.clear();
+    list.forEach(o => orders.set(o.id, o));
     render();
-    connect();
   }
 
   function connect() {
@@ -128,9 +170,15 @@
           else orders.delete(msg.order.id);
           render(msg.type === "ORDER_CREATED" ? msg.order.id : null);
         });
+        // Abonnement d'abord, rechargement ensuite : aucune commande passée pendant une coupure n'est perdue
+        refresh().catch(err => showMessage(err.message, "error"));
       },
       onWebSocketClose: () => setStatus(false),
-      onStompError: frame => { setStatus(false); console.error(frame.headers.message); }
+      onStompError: () => {
+        // Connexion refusée par le serveur : le plus souvent un jeton expiré, qu'on vérifie
+        setStatus(false);
+        api("/api/users/me").catch(() => {});
+      }
     });
     stomp.activate();
   }
@@ -150,7 +198,7 @@
       });
       // L'affichage se met à jour via le WebSocket (même message que les autres écrans).
     } catch (err) {
-      alert(err.message);
+      showMessage(err.message, "error");
     }
   }
 

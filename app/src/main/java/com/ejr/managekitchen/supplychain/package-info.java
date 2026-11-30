@@ -3,8 +3,8 @@
  * <ul>
  *   <li>{@code supplier}  — F1 Fournisseurs</li>
  *   <li>{@code stock}     — F2 Stock &amp; ingrédients</li>
- *   <li>{@code recipe}    — F3 Recettes &amp; menus (à créer)</li>
- *   <li>{@code finance}   — F4 Finances (à créer)</li>
+ *   <li>{@code recipe}    — F3 Recettes &amp; menus</li>
+ *   <li>{@code finance}   — F4 Finances</li>
  *   <li>{@code shared}    — exceptions et gestion d'erreurs du domaine</li>
  * </ul>
  * À fournir au domaine operations : une implémentation de

@@ -1,6 +1,10 @@
 spring:
   application:
     name: ejr-manage-kitchen
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   profiles:
     active: dev
   datasource:
@@ -28,13 +32,20 @@ app:
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:8080}
   stubs:
-    # true : catalogue de plats et stock simulés tant que le module supply chain (Dev 1) n'est pas prêt
-    supplychain: true
+    # false : catalogue de plats et stock RÉELS (supplychain/recipe/SupplyChainAdapter)
+    # true  : simulateur d'Erick (4 plats fixes, stock fictif), utilisé par les tests du domaine operations
+    supplychain: false
   notifications:
     email:
       # log : e-mail écrit dans les logs (par défaut, tests et développement) ; smtp : envoi réel
       mode: ${EMAIL_MODE:log}
       from: ${MAIL_FROM:no-reply@ejr-managekitchen.local}
+  assistant:
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.5-flash}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      timeout-seconds: 12
 
 springdoc:
   swagger-ui:

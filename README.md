@@ -9,7 +9,7 @@
 ![Java](https://img.shields.io/badge/Java-17%2B-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F)
 
-Projet de Master 1 MIAGE. Une plateforme qui relie l'**Espace Client (B2C)**, c'est-à-dire le menu, la commande, l'assistant IA et le suivi de livraison, à l'**Espace Entreprise (B2B)** : fournisseurs, stock, recettes, finances et écran de cuisine (KDS).
+Projet de Master 1 MIAGE. Une plateforme qui relie l'**Espace Client (B2C)**, c'est-à-dire le menu, la commande, la réservation, l'assistant IA et le suivi de livraison, à l'**Espace Entreprise (B2B)** : fournisseurs, stock, recettes, finances et écran de cuisine (KDS).
 
 > Badges : **CI** = compilation + tests à chaque push et pull request ; **Version** = dernier tag Git ; **Couverture / Branches** = mesurées par JaCoCo dans la CI (publiées sur la branche `badges`) ; **CodeQL** = analyse statique de qualité et de sécurité du code.
 
@@ -19,13 +19,13 @@ Projet de Master 1 MIAGE. Une plateforme qui relie l'**Espace Client (B2C)**, c'
 
 | Domaine (package) | Développeur | Fonctionnalités |
 |---|---|---|
-| `com.ejr.managekitchen.supplychain` | MEKSEM Rayane | F1 Fournisseurs · F2 Stock · F3 Recettes · F4 Finances |
+| `com.ejr.managekitchen.supplychain` | MEKSEM Rayane | F1 Fournisseurs · F2 Stock · F3 Recettes · F4 Finances · F5 Interface Admin |
 | `com.ejr.managekitchen.operations` | JANA GUANA Erick | F5 Utilisateurs & rôles · F6 Commandes & statuts · F7 Notifications |
-| `com.ejr.managekitchen.customer` | KPINSO-FOLLY Joël | F8 Carte · F9 Recommandations · F10 Assistant IA |
+| `com.ejr.managekitchen.customer` | KPINSO-FOLLY Joël | F8 Carte & Livraison · Réservations · F9 Profil & Recommandations · F10 Assistant IA |
 
 ## Stack
 
-Java 17+ · Spring Boot 3.5 · Spring Security + JWT · Spring Data JPA · PostgreSQL · Flyway · WebSocket (STOMP) · OpenAPI/Swagger · JaCoCo · Gradle (Kotlin DSL) · GitHub Actions · CodeQL
+Java 17+ · Spring Boot 3.5 · Spring Security + JWT · Spring Data JPA · PostgreSQL · Flyway · WebSocket (STOMP) · Leaflet · Google Gemini API · OpenAPI/Swagger · JaCoCo · Gradle (Kotlin DSL) · GitHub Actions · CodeQL
 
 ---
 
@@ -40,7 +40,7 @@ Java 17+ · Spring Boot 3.5 · Spring Security + JWT · Spring Data JPA · Postg
 ```bash
 cp .env.example .env   # puis modifier les valeurs si besoin
 ```
-Toutes les variables ont une valeur par défaut qui fonctionne en local.
+Spring Boot importe automatiquement le fichier `.env` à la racine s'il existe. Toutes les variables ont une valeur par défaut qui fonctionne en local.
 
 | Variable | Rôle | Défaut |
 |---|---|---|
@@ -48,6 +48,8 @@ Toutes les variables ont une valeur par défaut qui fonctionne en local.
 | `DB_USER` / `DB_PASSWORD` | Identifiants de la base | `ejr` / `ejr` |
 | `JWT_SECRET` | Clé de signature des jetons (32 caractères min.) | clé de développement |
 | `CORS_ORIGINS` | Origines autorisées pour le front | `http://localhost:5173,http://localhost:8080` |
+| `GEMINI_API_KEY` | Clé API Google Gemini pour l'assistant IA (F10) | vide (active le mode dégradé) |
+| `GEMINI_MODEL` | Modèle Gemini utilisé par l'assistant | `gemini-2.5-flash` |
 
 ### 2. Base de données
 ```bash
@@ -62,9 +64,14 @@ Les tables sont créées automatiquement au démarrage par **Flyway** (`app/src/
 
 | URL | Contenu |
 |---|---|
-| http://localhost:8080 | Espace client (menu) |
+| http://localhost:8080 | Espace client B2C (accueil) |
+| http://localhost:8080/commander.html | La Carte temps réel, filtres allergènes/régimes, recommandations F9b et commande |
+| http://localhost:8080/reserver.html | Réservation de table et consultation des créneaux disponibles |
+| http://localhost:8080/suivi.html | Suivi temps réel des commandes (WebSocket), notifications et carte de livraison (F8) |
+| http://localhost:8080/profil.html | Connexion / inscription et gestion du profil alimentaire (F9a) |
 | http://localhost:8080/swagger-ui.html | Documentation de l'API (bouton **Authorize** pour coller un JWT) |
 | http://localhost:8080/kds/ | Écran de cuisine (KDS) temps réel |
+| http://localhost:8080/admin/index.html | Écran de l'espace Admin |
 
 ### Comptes de test (profil `dev`, créés au premier démarrage)
 
@@ -85,6 +92,37 @@ EMAIL_MODE=smtp ./gradlew :app:bootRun
 
 Les e-mails envoyés (par exemple « Votre commande est prête ») s'affichent sur http://localhost:8025. Rien ne part réellement sur Internet.
 
+### Assistant IA Gemini (F10) et mode dégradé
+
+Un widget de chat flottant (**✦ Assistant**) est intégré sur l'ensemble des pages de l'espace client (`POST /api/customer/assistant/chat`). Il s'appuie sur le catalogue réellement disponible en stock (`supplychain`), les meilleures ventes (`OrderQueryService.bestSellers`) et le profil alimentaire F9a du client connecté.
+
+Pour activer Google Gemini en local, renseigner `GEMINI_API_KEY` dans le fichier `.env` (ignoré par Git) :
+
+```env
+GEMINI_API_KEY=votre_cle_api_google_gemini
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+**Mode dégradé automatique :** si `GEMINI_API_KEY` est absente, invalide ou si l'API Gemini est indisponible, l'assistant bascule automatiquement sans erreur sur **« Nos suggestions du chef »** (recommandations filtrées selon le profil F9 du client et best-sellers du restaurant).
+
+### Lancer tout le projet avec Docker (démonstration)
+
+Seul Docker est nécessaire : ni Java ni Gradle à installer.
+
+```bash
+docker compose --profile app up -d --build
+```
+
+| URL | Contenu |
+|---|---|
+| http://localhost:8080 | Espace client |
+| http://localhost:8080/kds/ | Écran cuisine |
+| http://localhost:8080/admin/index.html | Back-office |
+| http://localhost:8025 | E-mails envoyés (Mailpit) |
+
+Arrêt : `docker compose --profile app down`. Pour le développement quotidien, `docker compose up -d` lance seulement la base et Mailpit.
+
+
 ### 4. Tests et couverture (en local)
 ```bash
 ./gradlew test
@@ -104,6 +142,7 @@ Les tests tournent sur une base H2 en mémoire, Docker n'est pas nécessaire. Le
 
 | Version | Contenu |
 |---|---|
+| **v1.0.0** | Rendu final : F1 à F10 intégrées · F3 recettes et F4 finances, back-office (Rayane) · F8 carte, F9 recommandations, F10 assistant IA, réservations (Joël) · écran Utilisateurs, commande sur stock réel, KDS robuste (Erick) · conteneurisation Docker |
 | **v0.2.0** | F7 e-mails réels (Erick) · F2 stock (Rayane) · parcours client B2C (Joël) · CI mise à jour (Node.js 24, CodeQL v4) |
 | **v0.1.0** | Socle commun (Gradle, sécurité JWT, CI) · F5 utilisateurs & rôles · F6 commandes + écran cuisine temps réel · F7 notifications · F1 fournisseurs · menu client |
 
@@ -129,10 +168,12 @@ app/src/main/java/com/ejr/managekitchen/
 │   ├── notification/      # F7 Notifications
 │   └── realtime/          # WebSocket STOMP (F6, F7)
 └── customer/              # Dev 3 — Joël
-    ├── menu/              # consultation du menu
-    ├── map/               # F8 Géolocalisation & carte
-    ├── recommendation/    # F9 Recommandations
-    └── assistant/         # F10 Chat & assistant IA
+    ├── menu/              # consultation du menu temps réel (relié à supplychain)
+    ├── map/               # F8 Géolocalisation & suivi de livraison
+    ├── reservation/       # réservation de table & disponibilités
+    ├── profile/           # F9a Profil alimentaire (régime, allergènes, préférences)
+    ├── recommendation/    # F9b Moteur de recommandations personnalisées
+    └── assistant/         # F10 Chat & assistant IA Gemini (+ fallback)
 ```
 Les dossiers marqués d'une fonctionnalité non encore développée sont créés par leur propriétaire au démarrage de la fonctionnalité.
 

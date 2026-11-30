@@ -4,6 +4,8 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -19,13 +21,20 @@ public class JwtService {
 
     private static final String CLAIM_EMAIL = "email";
     private static final String CLAIM_ROLE = "role";
+    /** Préfixe du secret de développement écrit dans application.yml (public, donc interdit en production). */
+    static final String DEV_SECRET_PREFIX = "dev-only-";
 
     private final SecretKey key;
     private final long expirationMinutes;
 
-    public JwtService(JwtProperties properties) {
+    public JwtService(JwtProperties properties, Environment environment) {
         if (properties.secret() == null || properties.secret().length() < 32) {
             throw new IllegalStateException("app.jwt.secret doit contenir au moins 32 caractères");
+        }
+        if (properties.secret().startsWith(DEV_SECRET_PREFIX)
+                && !environment.acceptsProfiles(Profiles.of("dev", "test"))) {
+            throw new IllegalStateException(
+                    "Secret JWT de développement interdit hors profil dev/test : définissez la variable JWT_SECRET");
         }
         this.key = Keys.hmacShaKeyFor(properties.secret().getBytes(StandardCharsets.UTF_8));
         this.expirationMinutes = properties.expirationMinutes();

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plan de salle (Équipe) — ejr kitchen</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header id="site-header"></header>
+
+    <main class="container reserve-page">
+        <div class="staff-top-bar">
+            <div>
+                <p class="section-eyebrow">Espace équipe · Admin &amp; Cuisine</p>
+                <h1 class="section-title" style="margin-bottom:0.25rem;">Plan de salle &amp; Réservations</h1>
+            </div>
+            <div class="staff-top-actions">
+                <a href="/kds/" class="btn btn-outline btn-sm">Écran KDS</a>
+                <a href="/admin/index.html" class="btn btn-outline btn-sm">Back-office Admin</a>
+                <button type="button" id="staff-refresh-btn" class="btn btn-dark btn-sm">Actualiser</button>
+            </div>
+        </div>
+
+        <!-- Connexion rapide staff si non connecté en ADMIN ou CUISINIER -->
+        <section id="staff-login-card" class="reserve-card hidden" style="max-width:440px; margin:2rem auto;">
+            <h2 style="margin-top:0;">Accès équipe requis</h2>
+            <p style="color:var(--muted); font-size:0.9rem;">Connectez-vous avec un compte <strong>ADMIN</strong> ou <strong>CUISINIER</strong> pour gérer les tables en salle.</p>
+            <form id="staff-login-form">
+                <div class="form-group">
+                    <label for="staff-email">E-mail</label>
+                    <input id="staff-email" type="email" class="form-input" value="admin@ejr.local" required>
+                </div>
+                <div class="form-group">
+                    <label for="staff-password">Mot de passe</label>
+                    <input id="staff-password" type="password" class="form-input" value="password123" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Se connecter à la salle</button>
+                <div id="staff-login-error" class="reserve-feedback error hidden"></div>
+            </form>
+        </section>
+
+        <!-- Console de salle -->
+        <div id="staff-console" class="hidden">
+            <!-- Barre de filtres + KPIs -->
+            <section class="staff-controls-bar">
+                <div class="staff-date-wrap">
+                    <label for="staff-date">Date du service</label>
+                    <input id="staff-date" type="date" class="form-input">
+                </div>
+                <div id="staff-slot-tabs" class="staff-slot-tabs"></div>
+            </section>
+
+            <section class="staff-kpi-grid">
+                <div class="staff-kpi"><span id="kpi-bookings">0</span><small>Réservations (créneau)</small></div>
+                <div class="staff-kpi"><span id="kpi-guests">0 / 40</span><small>Couverts attendus</small></div>
+                <div class="staff-kpi"><span id="kpi-seated">0</span><small>Tables installées</small></div>
+                <div class="staff-kpi"><span id="kpi-free">11</span><small>Tables libres</small></div>
+            </section>
+
+            <!-- Plan interactif + Fiche table sélectionnée -->
+            <section class="staff-main-grid">
+                <div class="floorplan-card">
+                    <div class="floorplan-stage is-3d">
+                        <div>
+                            <h3 id="staff-plan-title">Plan de salle</h3>
+                            <p class="floorplan-subtitle">Cliquez sur une table réservée ou installée pour agir</p>
+                        </div>
+                        <div class="floorplan-legend">
+                            <span><i class="legend-dot free"></i>Libre</span>
+                            <span><i class="legend-dot reserved-staff"></i>Attendu</span>
+                            <span><i class="legend-dot seated-staff"></i>Installée</span>
+                        </div>
+                    </div>
+                    <div class="floorplan-stage">
+                        <div class="stage-bar"><span>🔥 CUISINE OUVERTE</span></div>
+                        <div id="staff-floorplan" class="floorplan-zones"></div>
+                        <div class="stage-entrance"><span>🚪 Entrée — 12 Rue des Archives</span></div>
+                    </div>
+                </div>
+
+                <!-- Panneau latéral : détail de la table cliquée -->
+                <aside class="reserve-card staff-detail-panel">
+                    <h3 style="margin-top:0;">Fiche table</h3>
+                    <div id="staff-table-detail">
+                        <p style="color:var(--muted);">Sélectionnez une table occupée sur le plan ou dans la liste ci-dessous pour installer les clients ou libérer la table.</p>
+                    </div>
+                </aside>
+            </section>
+
+            <!-- Liste complète des réservations du jour -->
+            <section class="reserve-card" style="margin-top:1.5rem;">
+                <div class="reserve-card-head">
+                    <h3>Toutes les réservations de la journée</h3>
+                    <span id="staff-day-count" class="soon-pill">0 réservation</span>
+                </div>
+                <div id="staff-list" class="staff-res-list"></div>
+            </section>
+        </div>
+    </main>
+
+    <footer id="site-footer"></footer>
+
+    <script src="core.js"></script>
+    <script src="salle.js"></script>
+</body>
+</html>
