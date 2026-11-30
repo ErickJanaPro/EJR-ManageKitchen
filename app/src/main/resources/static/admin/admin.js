@@ -664,13 +664,78 @@
             el('section', { class: 'card' }, table(['Nom', 'E-mail', 'Téléphone', 'Adresse', ''], rows.length ? rows : [emptyRow(5, 'Aucun fournisseur : créez le premier.')])));
     }
 
+
+    // ================================================================ UTILISATEURS (Dev 2 : F5)
+    const ROLES = { ADMIN: 'Administrateur', CUISINIER: 'Cuisinier', CLIENT: 'Client' };
+
+    function roleSelect(value) {
+        return el('div', { class: 'field' },
+            el('label', { for: 'f-role' }, 'Rôle', el('span', { class: 'req', 'aria-hidden': 'true' }, ' *')),
+            el('select', { id: 'f-role', name: 'role', required: true },
+                Object.entries(ROLES).map(([k, label]) => el('option', { value: k, selected: k === value }, label))));
+    }
+
+    function openUserForm(account) {
+        formDialog({
+            title: account ? 'Modifier le compte' : 'Nouveau compte',
+            intro: account ? account.email : 'Créer un compte cuisinier ou administrateur.',
+            children: account
+                ? [field({ name: 'fullName', label: 'Nom complet', required: true, maxlength: 150, value: account.fullName }), roleSelect(account.role)]
+                : [field({ name: 'fullName', label: 'Nom complet', required: true, maxlength: 150 }),
+                    field({ name: 'email', label: 'E-mail', type: 'email', required: true, maxlength: 150 }),
+                    field({ name: 'password', label: 'Mot de passe provisoire', type: 'password', required: true, help: '8 caractères minimum.' }),
+                    roleSelect('CUISINIER')],
+            onSubmit: async (form) => {
+                const body = account
+                    ? { fullName: txt(form, 'fullName').trim(), role: txt(form, 'role') }
+                    : { fullName: txt(form, 'fullName').trim(), email: txt(form, 'email').trim(), password: txt(form, 'password'), role: txt(form, 'role') };
+                await api(account ? '/api/users/' + account.id : '/api/users', { method: account ? 'PUT' : 'POST', body });
+                toast(account ? 'Compte mis à jour' : 'Compte créé');
+                navigate(true);
+            }
+        });
+    }
+
+    async function toggleUser(account) {
+        if (account.enabled) {
+            if (!(await confirmDialog('Désactiver ce compte ?', account.email + ' ne pourra plus se connecter. Ses commandes sont conservées.', 'Désactiver'))) return;
+        }
+        await run(async () => {
+            if (account.enabled) await api('/api/users/' + account.id, { method: 'DELETE' });
+            else await api('/api/users/' + account.id, { method: 'PUT', body: { enabled: true } });
+            toast(account.enabled ? 'Compte désactivé' : 'Compte réactivé');
+            navigate(true);
+        });
+    }
+
+    async function viewUsers() {
+        const list = (await api('/api/users')).sort(byName('fullName'));
+        const rows = list.map((u) => {
+            const self = user && user.id === u.id;
+            return el('tr', {},
+                el('td', {}, u.fullName, el('span', { class: 'sub' }, u.email)),
+                el('td', {}, ROLES[u.role] || u.role),
+                el('td', {}, u.enabled ? badge('Actif', 'badge-ok') : badge('Désactivé', 'badge-danger')),
+                el('td', {}, when(u.createdAt)),
+                el('td', { class: 'actions' },
+                    el('button', { class: 'btn btn-outline btn-sm', type: 'button', onclick: () => openUserForm(u) }, 'Modifier'),
+                    self ? null : el('button', { class: 'btn btn-sm ' + (u.enabled ? 'btn-danger' : 'btn-primary'), type: 'button', onclick: () => toggleUser(u) },
+                        u.enabled ? 'Désactiver' : 'Réactiver')));
+        });
+        return el('div', {},
+            pageHead('Utilisateurs', 'Comptes du personnel et des clients, avec leur rôle.',
+                el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openUserForm(null) }, 'Nouveau compte')),
+            el('section', { class: 'card' }, table(['Nom', 'Rôle', 'État', 'Créé le', ''], rows.length ? rows : [emptyRow(5, 'Aucun utilisateur.')])));
+    }
+
     // ================================================================ routeur
     const routes = {
         dashboard: { title: 'Tableau de bord', render: viewDashboard },
         orders: { title: 'Commandes', render: viewOrders },
         stock: { title: 'Stock', render: viewStock },
         dishes: { title: 'Plats & recettes', render: viewDishes },
-        suppliers: { title: 'Fournisseurs', render: viewSuppliers }
+        suppliers: { title: 'Fournisseurs', render: viewSuppliers },
+        users: { title: 'Utilisateurs', render: viewUsers }
     };
     let navRun = 0;
     const currentRoute = () => { const key = location.hash.replace(/^#\/?/, ''); return routes[key] ? key : 'dashboard'; };
