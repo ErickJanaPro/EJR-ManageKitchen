@@ -57,9 +57,8 @@ class KitchenNotificationIntegrationTest {
         Integer commande = commander(tokenDe(compte(Role.CLIENT, true)));
         String notifications = mvc.perform(get("/api/notifications/me").header("Authorization", "Bearer " + chef))
                 .andReturn().getResponse().getContentAsString();
-        Integer notificationId = JsonPath.read(notifications,
-                "$[?(@.orderId == " + commande + ")].id", List.class).isEmpty() ? null
-                : ((List<Integer>) JsonPath.read(notifications, "$[?(@.orderId == " + commande + ")].id")).get(0);
+        List<Integer> ids = JsonPath.read(notifications, "$[?(@.orderId == " + commande + ")].id");
+        Integer notificationId = ids.get(0);
 
         String autre = tokenDe(compte(Role.CUISINIER, true));
         mvc.perform(patch("/api/notifications/" + notificationId + "/read").header("Authorization", "Bearer " + autre))
