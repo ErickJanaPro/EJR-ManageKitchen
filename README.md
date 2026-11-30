@@ -105,6 +105,24 @@ GEMINI_MODEL=gemini-2.5-flash
 
 **Mode dégradé automatique :** si `GEMINI_API_KEY` est absente, invalide ou si l'API Gemini est indisponible, l'assistant bascule automatiquement sans erreur sur **« Nos suggestions du chef »** (recommandations filtrées selon le profil F9 du client et best-sellers du restaurant).
 
+### Lancer tout le projet avec Docker (démonstration)
+
+Seul Docker est nécessaire : ni Java ni Gradle à installer.
+
+```bash
+docker compose --profile app up -d --build
+```
+
+| URL | Contenu |
+|---|---|
+| http://localhost:8080 | Espace client |
+| http://localhost:8080/kds/ | Écran cuisine |
+| http://localhost:8080/admin/ | Back-office |
+| http://localhost:8025 | E-mails envoyés (Mailpit) |
+
+Arrêt : `docker compose --profile app down`. Pour le développement quotidien, `docker compose up -d` lance seulement la base et Mailpit.
+
+
 ### 4. Tests et couverture (en local)
 ```bash
 ./gradlew test
