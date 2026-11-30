@@ -35,8 +35,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<ApiError> concurrentUpdate(ObjectOptimisticLockingFailureException ex,
-                                                     HttpServletRequest req) {
+    public ResponseEntity<ApiError> concurrentUpdate(HttpServletRequest req) {
         return build(HttpStatus.CONFLICT,
                 "La ressource a été modifiée entre-temps, rechargez-la puis réessayez.", req);
     }
@@ -52,7 +51,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException ex, HttpServletRequest req) {
+    public ResponseEntity<ApiError> unreadable(HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, "Corps de requête illisible ou valeur inconnue", req);
     }
 
@@ -67,7 +66,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiError> forbidden(AccessDeniedException ex, HttpServletRequest req) {
+        public ResponseEntity<ApiError> forbidden(HttpServletRequest req) {
         return build(HttpStatus.FORBIDDEN, "Accès refusé pour votre rôle", req);
     }
 
@@ -80,7 +79,7 @@ public class GlobalExceptionHandler {
                 return build(status, ex.getMessage(), req);
             }
         }
-        log.error("Erreur inattendue sur {}", req.getRequestURI(), ex);
+        log.error("Erreur inattendue sur {}", req.getRequestURI().replaceAll("[\r\n]", "_"), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne du serveur", req);
     }
 
