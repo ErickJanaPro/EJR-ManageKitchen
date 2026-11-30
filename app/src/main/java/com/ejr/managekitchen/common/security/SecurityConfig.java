@@ -54,6 +54,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         // Domaine customer (Dev 3) : le menu se consulte sans compte
                         .requestMatchers(HttpMethod.GET, "/api/customer/menu", "/api/customer/reservations/availability").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/customer/assistant/chat").permitAll()
                         // TODO Dev 1 : back-office (/api/suppliers...) => hasRole("ADMIN") une fois le front admin prêt
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

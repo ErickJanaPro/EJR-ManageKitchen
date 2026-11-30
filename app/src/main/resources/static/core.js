@@ -3,7 +3,8 @@
         TOKEN: 'ejr_token',
         USER: 'ejr_user',
         CART: 'ejr_cart',
-        DELIVERY: 'ejr_delivery_prefs'
+        DELIVERY: 'ejr_delivery_prefs',
+        AI_HISTORY: 'ejr_ai_chat_history'
     };
 
     const RESTAURANT = {
@@ -164,8 +165,10 @@
         toastTimer = setTimeout(() => el.classList.remove('visible'), 2800);
     }
 
-    // ---------- Layout commun (Header, Footer, Tiroir Panier) ----------
+    // ---------- Layout commun (Header, Footer, Tiroir Panier, Assistant IA) ----------
     function initLayout(activePage) {
+        document.body.dataset.page = activePage || '';
+
         const headerTarget = document.getElementById('site-header');
         if (headerTarget) {
             headerTarget.className = 'site-header';
@@ -217,6 +220,7 @@
                             <h4>Espace équipe</h4>
                             <ul class="footer-links">
                                 <li><a href="/kds/">Écran Cuisine (KDS)</a></li>
+                                <li><a href="/admin/">Back-office Admin</a></li>
                                 <li><a href="/swagger-ui.html">Documentation API</a></li>
                             </ul>
                         </div>
@@ -230,6 +234,7 @@
         }
 
         mountCartDrawer(activePage);
+        mountAssistantWidget();
         updateHeaderAuth();
         renderCartDrawer();
     }
@@ -335,6 +340,195 @@
                 </div>
             `;
         }).join('');
+    }
+
+    // ---------- F10 : Widget flottant Assistant IA ----------
+    function loadAiHistory() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(STORAGE.AI_HISTORY) || '[]');
+            return Array.isArray(saved) ? saved : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function saveAiHistory(messages) {
+        sessionStorage.setItem(STORAGE.AI_HISTORY, JSON.stringify(messages.slice(-14)));
+    }
+
+    function mountAssistantWidget() {
+        if (document.getElementById('ejr-ai-fab')) return;
+
+        const aiState = {
+            open: false,
+            sending: false,
+            messages: loadAiHistory(),
+            dishCache: new Map()
+        };
+
+        const container = document.createElement('div');
+        container.innerHTML = `
+            <button type="button" id="ejr-ai-fab" class="ai-fab" aria-label="Ouvrir l'assistant culinaire">
+                <span aria-hidden="true">✦</span>
+                <span>Assistant</span>
+            </button>
+            <section id="ejr-ai-panel" class="ai-panel hidden" role="dialog" aria-label="Assistant culinaire EJR Kitchen">
+                <div class="ai-panel-head">
+                    <div>
+                        <h3 class="ai-panel-title">Assistant EJR Kitchen</h3>
+                        <span id="ejr-ai-mode-pill" class="ai-mode-pill">Conseiller culinaire</span>
+                    </div>
+                    <div class="ai-head-btns">
+                        <button type="button" id="ejr-ai-reset" class="ai-icon-btn" title="Nouvelle conversation" aria-label="Nouvelle conversation">↺</button>
+                        <button type="button" id="ejr-ai-close" class="ai-icon-btn" title="Fermer" aria-label="Fermer">&times;</button>
+                    </div>
+                </div>
+                <div id="ejr-ai-messages" class="ai-messages"></div>
+                <div class="ai-quick-prompts">
+                    <button type="button" class="ai-quick-chip" data-ai-prompt="Que me conseilles-tu ce midi ?">Idée du midi</button>
+                    <button type="button" class="ai-quick-chip" data-ai-prompt="Quels plats sont végétariens ou sans gluten ?">Végé / Sans gluten</button>
+                    <button type="button" class="ai-quick-chip" data-ai-prompt="Quels sont vos plats les plus populaires ?">Best-sellers</button>
+                </div>
+                <form id="ejr-ai-form" class="ai-form">
+                    <input id="ejr-ai-input" type="text" class="ai-input" maxlength="500" placeholder="Posez une question sur la carte..." autocomplete="off">
+                    <button type="submit" id="ejr-ai-send" class="ai-send-btn">Envoyer</button>
+                </form>
+            </section>
+        `;
+        document.body.appendChild(container);
+
+        const panel = document.getElementById('ejr-ai-panel');
+        const listEl = document.getElementById('ejr-ai-messages');
+        const inputEl = document.getElementById('ejr-ai-input');
+        const sendBtn = document.getElementById('ejr-ai-send');
+        const modePill = document.getElementById('ejr-ai-mode-pill');
+
+        function renderAiMessages() {
+            aiState.dishCache.clear();
+            const items = aiState.messages.length > 0
+                ? aiState.messages
+                : [{
+                    role: 'assistant',
+                    content: getToken()
+                        ? 'Bonjour ! Je connais notre carte en stock et votre profil alimentaire. Que souhaitez-vous manger aujourd\'hui ?'
+                        : 'Bonjour ! Je connais toute la carte disponible en stock en temps réel. Posez-moi vos questions sur nos plats, allergènes ou horaires !',
+                    suggestedDishes: []
+                }];
+
+            listEl.innerHTML = items.map(msg => {
+                const safeText = esc(msg.content).replace(/\n/g, '<br>');
+                const dishes = Array.isArray(msg.suggestedDishes) ? msg.suggestedDishes : [];
+                dishes.forEach(d => aiState.dishCache.set(Number(d.id), d));
+
+                const cardsHtml = dishes.length > 0
+                    ? `<div class="ai-suggestions-list">${dishes.map(d => `
+                        <div class="ai-dish-card">
+                            <img class="ai-dish-thumb" src="${esc(getDishPhoto(d))}" alt="${esc(d.nom)}" loading="lazy">
+                            <div class="ai-dish-meta">
+                                <strong>${esc(d.nom)}</strong>
+                                <span>${formatPrice(d.prix)}${d.reason ? ` · ${esc(d.reason)}` : ''}</span>
+                            </div>
+                            <button type="button" class="btn-add-mini" data-ai-add-dish="${Number(d.id)}">+ Ajouter</button>
+                        </div>
+                    `).join('')}</div>`
+                    : '';
+
+                return `<div class="ai-msg ${msg.role === 'user' ? 'user' : 'assistant'}">${safeText}${cardsHtml}</div>`;
+            }).join('');
+
+            if (aiState.sending) {
+                listEl.insertAdjacentHTML('beforeend', '<div class="ai-msg assistant typing">L\'assistant consulte la carte...</div>');
+            }
+            listEl.scrollTop = listEl.scrollHeight;
+        }
+
+        function togglePanel(forceOpen) {
+            aiState.open = typeof forceOpen === 'boolean' ? forceOpen : !aiState.open;
+            panel.classList.toggle('hidden', !aiState.open);
+            if (aiState.open) {
+                renderAiMessages();
+                setTimeout(() => inputEl.focus(), 50);
+            }
+        }
+
+        async function sendAiMessage(text) {
+            const trimmed = String(text || '').trim();
+            if (!trimmed || aiState.sending) return;
+
+            const historyPayload = aiState.messages
+                .slice(-10)
+                .map(m => ({ role: m.role, content: m.content }));
+
+            aiState.messages.push({ role: 'user', content: trimmed });
+            saveAiHistory(aiState.messages);
+            inputEl.value = '';
+            aiState.sending = true;
+            sendBtn.disabled = true;
+            renderAiMessages();
+
+            try {
+                const res = await api('/api/customer/assistant/chat', {
+                    method: 'POST',
+                    body: JSON.stringify({ message: trimmed, history: historyPayload })
+                });
+
+                if (modePill && res.modeLabel) {
+                    modePill.textContent = res.modeLabel;
+                    modePill.classList.toggle('fallback', Boolean(res.fallback));
+                }
+
+                aiState.messages.push({
+                    role: 'assistant',
+                    content: res.reply,
+                    suggestedDishes: res.suggestedDishes || []
+                });
+                saveAiHistory(aiState.messages);
+            } catch (err) {
+                aiState.messages.push({
+                    role: 'assistant',
+                    content: `Désolé, impossible de joindre l'assistant (${err.message}). Consultez directement La Carte !`,
+                    suggestedDishes: []
+                });
+            } finally {
+                aiState.sending = false;
+                sendBtn.disabled = false;
+                renderAiMessages();
+            }
+        }
+
+        document.getElementById('ejr-ai-fab').addEventListener('click', () => togglePanel());
+        document.getElementById('ejr-ai-close').addEventListener('click', () => togglePanel(false));
+
+        document.getElementById('ejr-ai-reset').addEventListener('click', () => {
+            aiState.messages = [];
+            sessionStorage.removeItem(STORAGE.AI_HISTORY);
+            if (modePill) {
+                modePill.textContent = 'Conseiller culinaire';
+                modePill.classList.remove('fallback');
+            }
+            renderAiMessages();
+        });
+
+        document.getElementById('ejr-ai-form').addEventListener('submit', e => {
+            e.preventDefault();
+            sendAiMessage(inputEl.value);
+        });
+
+        panel.addEventListener('click', e => {
+            const quick = e.target.closest('button[data-ai-prompt]');
+            if (quick) {
+                sendAiMessage(quick.dataset.aiPrompt);
+                return;
+            }
+            const addBtn = e.target.closest('button[data-ai-add-dish]');
+            if (addBtn) {
+                const dish = aiState.dishCache.get(Number(addBtn.dataset.aiAddDish));
+                if (dish) {
+                    addToCart({ ...dish, disponible: true });
+                    toast(`${dish.nom} ajouté au panier`);
+                }
+            }
+        });
     }
 
     window.EJR = {

@@ -1,6 +1,10 @@
 spring:
   application:
     name: ejr-manage-kitchen
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   profiles:
     active: dev
   datasource:
@@ -36,6 +40,12 @@ app:
       # log : e-mail écrit dans les logs (par défaut, tests et développement) ; smtp : envoi réel
       mode: ${EMAIL_MODE:log}
       from: ${MAIL_FROM:no-reply@ejr-managekitchen.local}
+  assistant:
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.5-flash}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      timeout-seconds: 12
 
 springdoc:
   swagger-ui:
