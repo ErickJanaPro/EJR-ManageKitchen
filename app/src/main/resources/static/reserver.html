@@ -14,13 +14,13 @@
     <header id="site-header"></header>
 
     <main class="container reserve-page">
-        <!-- Présentation du lieu -->
+        <!-- En-tête compact -->
         <section class="reserve-hero-strip">
             <div>
                 <p class="section-eyebrow">Paris 4e · Le Marais</p>
-                <h1 class="section-title">Installez-vous chez ejr kitchen</h1>
+                <h1 class="section-title">Choisissez votre table en salle</h1>
                 <p class="reserve-lead">
-                    Une salle lumineuse au cœur du Marais pour un déjeuner frais ou un dîner détendu. Cuisine ouverte, produits de saison et service continu midi &amp; soir.
+                    Sélectionnez votre créneau, ajustez le nombre de couverts puis cliquez directement sur votre table sur le plan interactif — comme au cinéma.
                 </p>
                 <div class="place-facts">
                     <div class="place-fact">
@@ -32,8 +32,8 @@
                         <span>Lun – Dim · 11h30 – 22h30</span>
                     </div>
                     <div class="place-fact">
-                        <strong>Capacité</strong>
-                        <span>40 couverts par service</span>
+                        <strong>Salle</strong>
+                        <span>11 tables · 40 couverts</span>
                     </div>
                     <div class="place-fact">
                         <strong>Accès</strong>
@@ -47,24 +47,24 @@
                  alt="Salle du restaurant EJR Kitchen à Paris Centre">
         </section>
 
-        <!-- Formulaire de réservation + Carte Leaflet -->
-        <section class="reserve-grid">
-            <!-- Colonne gauche : Formulaire -->
+        <!-- Formulaire + Plan de salle façon cinéma -->
+        <section class="reserve-cinema-grid">
+            <!-- Colonne gauche : Étapes & validation -->
             <div class="reserve-card">
                 <div class="reserve-card-head">
-                    <h2>Réserver une table</h2>
-                    <span class="soon-pill">Salle · 40 places</span>
+                    <h2>Votre réservation</h2>
+                    <span id="slot-live-pill" class="soon-pill">11 tables · 40 places</span>
                 </div>
 
                 <form id="reservation-form">
                     <div class="reserve-row-2">
                         <div class="form-group">
-                            <label for="res-date">Date</label>
+                            <label for="res-date">1. Date</label>
                             <input id="res-date" type="date" class="form-input" required>
                         </div>
 
                         <div class="form-group">
-                            <label>Nombre de couverts</label>
+                            <label>2. Couverts</label>
                             <div class="guest-counter">
                                 <button type="button" id="guests-minus" aria-label="Retirer un couvert">−</button>
                                 <span id="guests-label">2 personnes</span>
@@ -74,7 +74,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label>Choisissez un créneau</label>
+                        <label>3. Créneau horaire</label>
                         <div class="slot-group-label">Déjeuner</div>
                         <div id="slots-lunch" class="slot-grid" role="radiogroup" aria-label="Créneaux du déjeuner"></div>
 
@@ -82,35 +82,74 @@
                         <div id="slots-dinner" class="slot-grid" role="radiogroup" aria-label="Créneaux du dîner"></div>
                     </div>
 
+                    <!-- Récapitulatif dynamique de la table sélectionnée -->
+                    <div id="selected-table-banner" class="selected-table-banner empty">
+                        <span>4. Cliquez sur une table disponible sur le plan</span>
+                    </div>
+
                     <div class="form-group">
                         <label for="res-notes">Remarque particulière (optionnel)</label>
                         <textarea id="res-notes"
                                   class="modal-textarea"
                                   maxlength="255"
-                                  placeholder="Allergie, table près de la fenêtre, poussette, anniversaire..."></textarea>
+                                  placeholder="Allergie, poussette, anniversaire..."></textarea>
                     </div>
 
-                    <button type="submit" id="res-submit-btn" class="btn btn-primary" style="width:100%;">
-                        Confirmer ma réservation
+                    <button type="submit" id="res-submit-btn" class="btn btn-primary" style="width:100%;" disabled>
+                        Sélectionnez une table sur le plan
                     </button>
 
+                    <!-- Billet animé façon cinéma après confirmation -->
+                    <div id="res-ticket-wrap" class="hidden"></div>
                     <div id="res-feedback" class="reserve-feedback hidden" role="status"></div>
                 </form>
             </div>
 
-            <!-- Colonne droite : Carte de localisation -->
-            <aside class="reserve-map-card" aria-label="Localisation du restaurant">
-                <div id="restaurant-map" class="reserve-map-canvas"></div>
-                <div class="reserve-map-info">
-                    <h3>EJR Kitchen — Paris Centre</h3>
-                    <p>12 Rue des Archives, 75004 Paris · À 3 min à pied de l'Hôtel de Ville et du BHV Marais.</p>
-                    <div class="access-tags">
-                        <span class="access-tag">M1 / M11 Hôtel de Ville</span>
-                        <span class="access-tag">M11 Rambuteau</span>
-                        <span class="access-tag">Terrasse &amp; Salle climatisée</span>
+            <!-- Colonne droite : Plan de salle interactif animé -->
+            <section class="floorplan-card" aria-label="Plan de salle interactif">
+                <div class="floorplan-header">
+                    <div>
+                        <h3>Plan de salle en direct</h3>
+                        <p id="floorplan-subtitle" class="floorplan-subtitle">Sélectionnez une table verte pour choisir vos places</p>
+                    </div>
+                    <div class="floorplan-legend" aria-label="Légende du plan">
+                        <span><i class="legend-dot free"></i>Libre</span>
+                        <span><i class="legend-dot selected"></i>Sélectionnée</span>
+                        <span><i class="legend-dot taken"></i>Réservée</span>
+                        <span><i class="legend-dot small"></i>Trop petite</span>
                     </div>
                 </div>
-            </aside>
+
+                <!-- Repère architectural : Cuisine ouverte -->
+                <div class="floorplan-stage">
+                    <div class="stage-bar">
+                        <span>🔥 CUISINE OUVERTE &amp; COMPTOIR DU CHEF</span>
+                    </div>
+
+                    <div id="floorplan-canvas" class="floorplan-zones">
+                        <!-- Injecté dynamiquement par reserver.js -->
+                    </div>
+
+                    <div class="stage-entrance">
+                        <span>🚪 Entrée — 12 Rue des Archives</span>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <!-- Bandeau localisation Leaflet compact en dessous -->
+        <section class="reserve-location-strip" aria-label="Localisation du restaurant">
+            <div id="restaurant-map" class="reserve-map-strip-canvas"></div>
+            <div class="reserve-map-info">
+                <p class="section-eyebrow" style="margin-bottom:0.35rem;">Nous trouver</p>
+                <h3>EJR Kitchen — Paris Centre</h3>
+                <p>12 Rue des Archives, 75004 Paris · À 3 min à pied de l'Hôtel de Ville et du BHV Marais.</p>
+                <div class="access-tags">
+                    <span class="access-tag">M1 / M11 Hôtel de Ville</span>
+                    <span class="access-tag">M11 Rambuteau</span>
+                    <span class="access-tag">Terrasse &amp; Salle climatisée</span>
+                </div>
+            </div>
         </section>
     </main>
 

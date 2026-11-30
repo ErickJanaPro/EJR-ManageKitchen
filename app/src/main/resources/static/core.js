@@ -219,6 +219,7 @@
                         <div>
                             <h4>Espace équipe</h4>
                             <ul class="footer-links">
+                                <li><a href="/salle.html">Plan de salle (Réservations)</a></li>
                                 <li><a href="/kds/">Écran Cuisine (KDS)</a></li>
                                 <li><a href="/admin/">Back-office Admin</a></li>
                                 <li><a href="/swagger-ui.html">Documentation API</a></li>

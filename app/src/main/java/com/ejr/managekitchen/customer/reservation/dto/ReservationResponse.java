@@ -13,6 +13,8 @@ public record ReservationResponse(
         LocalDate reservationDate,
         String timeSlot,
         int guestsCount,
+        String tableCode,
+        String tableZone,
         String notes,
         ReservationStatus status,
         Instant createdAt
@@ -25,6 +27,8 @@ public record ReservationResponse(
                 r.getReservationDate(),
                 r.getTimeSlot(),
                 r.getGuestsCount(),
+                r.getTableCode(),
+                r.getTableZone(),
                 r.getNotes(),
                 r.getStatus(),
                 r.getCreatedAt()

@@ -26,6 +26,16 @@ public record CreateReservationRequest(
         String clientName,
 
         @Size(max = 255, message = "La remarque ne peut pas dépasser 255 caractères")
-        String notes
+        String notes,
+
+        @Size(max = 16, message = "Code de table invalide")
+        String tableCode
 ) {
+    public CreateReservationRequest(LocalDate reservationDate,
+                                    String timeSlot,
+                                    int guestsCount,
+                                    String clientName,
+                                    String notes) {
+        this(reservationDate, timeSlot, guestsCount, clientName, notes, null);
+    }
 }
