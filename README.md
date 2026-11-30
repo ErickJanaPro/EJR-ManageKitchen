@@ -117,7 +117,7 @@ docker compose --profile app up -d --build
 |---|---|
 | http://localhost:8080 | Espace client |
 | http://localhost:8080/kds/ | Écran cuisine |
-| http://localhost:8080/admin/ | Back-office |
+| http://localhost:8080/admin/index.html | Back-office |
 | http://localhost:8025 | E-mails envoyés (Mailpit) |
 
 Arrêt : `docker compose --profile app down`. Pour le développement quotidien, `docker compose up -d` lance seulement la base et Mailpit.
