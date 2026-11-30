@@ -79,12 +79,20 @@ public class GlobalExceptionHandler {
                 return build(status, ex.getMessage(), req);
             }
         }
-        log.error("Erreur inattendue sur {}", req.getRequestURI().replaceAll("[\r\n]", "_"), ex);
+        log.error("Erreur inattendue sur {}", sanitizeForLog(req.getRequestURI()), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne du serveur", req);
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, HttpServletRequest req) {
         return ResponseEntity.status(status)
                 .body(ApiError.of(status.value(), status.getReasonPhrase(), message, req.getRequestURI()));
+    }
+
+    /** Neutralise les caractères de contrôle (retours à la ligne, etc.) avant d'écrire une valeur dans les logs. */
+    private static String sanitizeForLog(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.replaceAll("[\\p{Cntrl}&&[^\t]]", "_");
     }
 }
