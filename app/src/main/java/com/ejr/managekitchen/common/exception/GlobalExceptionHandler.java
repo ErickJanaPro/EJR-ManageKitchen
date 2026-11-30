@@ -93,6 +93,6 @@ public class GlobalExceptionHandler {
         if (value == null) {
             return null;
         }
-        return value.replaceAll("[\\p{Cntrl}&&[^\t]]", "_");
+        return value.replaceAll("[\\p{Cntrl}&&[^\t]]", "_").replaceAll("[\r\n]", "_");
     }
 }
