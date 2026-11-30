@@ -1,4 +1,4 @@
-# Intégration continue : compile, lance les tests, mesure la couverture et compile le dossier en PDF.
+# Intégration continue : compile, lance les tests, mesure la couverture et vérifie l'image Docker.
 name: CI
 
 on:
@@ -85,25 +85,6 @@ jobs:
           publish_dir: ./badges
           commit_message: "chore: mise à jour des badges de couverture"
 
-  # Compile le dossier du projet (Markdown -> PDF) et le met à disposition dans l'onglet Actions.
-  dossier:
-    name: Dossier PDF
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Pandoc + LaTeX
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pandoc texlive-xetex texlive-lang-french texlive-fonts-recommended lmodern > /dev/null
-      - name: Compilation
-        run: |
-          cd doc
-          pandoc DOSSIER.md -o DOSSIER.pdf --pdf-engine=xelatex --toc --number-sections \
-            -V lang=fr -V geometry:margin=2.2cm -V colorlinks=true
-      - uses: actions/upload-artifact@v6
-        with:
-          name: dossier-pdf
-          path: doc/DOSSIER.pdf
 
 
   # Vérifie que l'image Docker de l'application se construit (conteneurisation)
