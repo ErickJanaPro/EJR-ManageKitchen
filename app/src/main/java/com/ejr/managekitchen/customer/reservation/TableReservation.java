@@ -36,6 +36,12 @@ public class TableReservation {
     @Column(name = "guests_count", nullable = false)
     private int guestsCount;
 
+    @Column(name = "table_code", length = 16)
+    private String tableCode;
+
+    @Column(name = "table_zone", length = 40)
+    private String tableZone;
+
     @Column(name = "notes", length = 255)
     private String notes;
 
@@ -55,11 +61,24 @@ public class TableReservation {
                             String timeSlot,
                             int guestsCount,
                             String notes) {
+        this(clientId, clientName, reservationDate, timeSlot, guestsCount, null, null, notes);
+    }
+
+    public TableReservation(Long clientId,
+                            String clientName,
+                            LocalDate reservationDate,
+                            String timeSlot,
+                            int guestsCount,
+                            String tableCode,
+                            String tableZone,
+                            String notes) {
         this.clientId = clientId;
         this.clientName = clientName;
         this.reservationDate = reservationDate;
         this.timeSlot = timeSlot;
         this.guestsCount = guestsCount;
+        this.tableCode = tableCode;
+        this.tableZone = tableZone;
         this.notes = notes;
         this.status = ReservationStatus.CONFIRMEE;
     }
@@ -74,43 +93,23 @@ public class TableReservation {
         }
     }
 
+    public void updateStatus(ReservationStatus newStatus) {
+        this.status = newStatus;
+    }
+
     public void cancel() {
         this.status = ReservationStatus.ANNULEE;
     }
 
-    public Long getId() {
-        return id;
-    }
-
-    public Long getClientId() {
-        return clientId;
-    }
-
-    public String getClientName() {
-        return clientName;
-    }
-
-    public LocalDate getReservationDate() {
-        return reservationDate;
-    }
-
-    public String getTimeSlot() {
-        return timeSlot;
-    }
-
-    public int getGuestsCount() {
-        return guestsCount;
-    }
-
-    public String getNotes() {
-        return notes;
-    }
-
-    public ReservationStatus getStatus() {
-        return status;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
+    public Long getId() { return id; }
+    public Long getClientId() { return clientId; }
+    public String getClientName() { return clientName; }
+    public LocalDate getReservationDate() { return reservationDate; }
+    public String getTimeSlot() { return timeSlot; }
+    public int getGuestsCount() { return guestsCount; }
+    public String getTableCode() { return tableCode; }
+    public String getTableZone() { return tableZone; }
+    public String getNotes() { return notes; }
+    public ReservationStatus getStatus() { return status; }
+    public Instant getCreatedAt() { return createdAt; }
 }
