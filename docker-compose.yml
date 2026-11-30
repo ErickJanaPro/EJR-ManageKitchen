@@ -11,6 +11,11 @@ services:
       - "5432:5432"
     volumes:
       - ejr-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   # Serveur d'e-mails de développement : reçoit les e-mails envoyés en mode smtp
   # Interface web : http://localhost:8025
@@ -20,6 +25,29 @@ services:
     ports:
       - "1025:1025"   # SMTP
       - "8025:8025"   # interface web
+  # Application conteneurisée (profil « app ») :
+  #   docker compose --profile app up -d --build   ->  http://localhost:8080
+  app:
+    build: .
+    image: ejr-managekitchen:latest
+    container_name: ejr-app
+    profiles: ["app"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-ejr_kitchen}
+      DB_USER: ${DB_USER:-ejr}
+      DB_PASSWORD: ${DB_PASSWORD:-ejr}
+      EMAIL_MODE: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports:
+      - "8080:8080"
 
 volumes:
   ejr-pgdata:
+
