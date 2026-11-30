@@ -93,6 +93,7 @@ public class GlobalExceptionHandler {
         if (value == null) {
             return null;
         }
-        return value.replaceAll("[\\p{Cntrl}&&[^\t]]", "_").replaceAll("[\r\n]", "_");
+        // Liste blanche : seuls les caractères ASCII imprimables sont conservés (forme reconnue par CodeQL).
+        return value.replaceAll("[^\\x20-\\x7E]", "_");
     }
 }
